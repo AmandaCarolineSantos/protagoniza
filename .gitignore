@@ -1,0 +1,21 @@
+# Saídas de compilação e caches locais
+target/
+/.m2/
+/backend/${project.build.directory}/
+*.log
+
+# IDEs e sistema operacional
+.idea/
+.vscode/
+*.iml
+.DS_Store
+Thumbs.db
+
+# Variáveis locais e configurações privadas
+.env
+.env.*
+!.env.example
+!.env.*.example
+application-local.properties
+application-local.yml
+application-local.yaml
