@@ -21,15 +21,26 @@ Enquanto as pendências de segurança, HTTPS e canal de atendimento de `/privaci
 ## 2. Estratégia de publicação sem compra de domínio próprio e HTTPS
 
 - A composição `compose.vps.yaml` publica o Nginx do container `frontend` apenas em `127.0.0.1:${HTTP_PORT:-8088}`.
-- **Publicação sem compra de domínio:** é viável apenas se houver uma **URL HTTPS adequada** apontando para a borda (por exemplo, subdomínio TLS fornecido pelo provedor da VPS, túnel HTTPS gerenciado ou subdomínio gratuito com certificado ACME/Let's Encrypt válido).
-- **Condição obrigatória:** não abrir o cadastro ao público em HTTP simples. Na borda HTTPS (Caddy, Nginx no host ou proxy gerenciado):
+- **Publicação sem compra de domínio:** é viável apenas se houver uma **URL HTTPS adequada** apontando para `127.0.0.1:8088`. Opções concretas (todas exigem avaliação de termos e disponibilidade antes do uso):
+  1. **Subdomínio gratuito com DNS dinâmico + Caddy/Certbot (Let's Encrypt):** por exemplo, DuckDNS (`*.duckdns.org`) ou serviços equivalentes apontando para o IPv4 da VPS, com Caddy no host gerando e renovando certificado TLS automaticamente nas portas `80/443`.
+  2. **Subdomínio reverso ou hostname HTTPS fornecido pelo provedor da VPS:** quando o provedor oferece um FQDN público com apontamento para o IP da máquina, permitindo emissão de certificado Let's Encrypt via Caddy/Nginx no host.
+  3. **Túnel HTTPS gerenciado (ex.: Cloudflare Tunnel rápido / Tailscale Funnel):** expõe `127.0.0.1:8088` sobre HTTPS sem abrir portas `80/443` no firewall; útil para validação restrita ou demonstração, observando limites de URL temporária ou requisitos de conta do provedor.
+- **Condição obrigatória:** não abrir o cadastro ao público em HTTP simples nem por IP puro sem TLS. Na borda HTTPS (Caddy, Nginx no host ou proxy gerenciado):
   - Encerrar TLS 1.2+ com certificado válido e redirecionar HTTP → HTTPS.
   - Encaminhar `X-Forwarded-For` / `X-Real-IP` somente a partir do proxy confiável e configurar `set_real_ip_from` no Nginx se o proxy estiver na frente, para que `limit_req` aplique cotas por cliente real.
   - Configurar `Strict-Transport-Security` (HSTS) após confirmar o HTTPS.
 
 ## 3. Variáveis de ambiente (`.env.vps`, fora do Git)
 
-Baseie-se em [.env.vps.example](../.env.vps.example) com permissão `chmod 600 .env.vps`:
+Baseie-se em [.env.vps.example](../.env.vps.example) com permissão `chmod 600 .env.vps`. Gere cada segredo diretamente na VPS (nunca reutilize senhas locais nem inclua valores reais no Git):
+
+```bash
+# Senhas fortes para POSTGRES_ADMIN_PASSWORD e APP_DB_PASSWORD (executar duas vezes)
+openssl rand -base64 24 | tr -dc 'A-Za-z0-9' | head -c 28; echo
+
+# Chave HMAC-SHA256 de 32 bytes em Base64 para JWT_SECRET_BASE64
+openssl rand -base64 32
+```
 
 | Variável | Finalidade | Padrão / Observação |
 | --- | --- | --- |
@@ -39,13 +50,15 @@ Baseie-se em [.env.vps.example](../.env.vps.example) com permissão `chmod 600 .
 | `HTTP_PORT` | Porta loopback do frontend Nginx | `8088` |
 | `PROTAGONIZA_CURRICULO_LIMITE` / `PROTAGONIZA_CURRICULO_JANELA_SEGUNDOS` | Limite de análise de PDF por conta | `5` tentativas / `60` s |
 | `PROTAGONIZA_NGINX_UPLOAD_RATE` | Limite de upload por IP no Nginx | `30r/m` (aplicado no build da imagem) |
+| `PROTAGONIZA_PRIVACIDADE_REGISTRO_EXCLUSOES` | Caminho do registro mínimo de exclusões no container `backend` | `/var/lib/protagoniza/exclusoes.jsonl` (volume `vps-privacy-ledger`) |
 | `PROTAGONIZA_RECUPERACAO_ATIVA`, `PROTAGONIZA_RECUPERACAO_ORIGEM`, `PROTAGONIZA_RECUPERACAO_REMETENTE`, `SPRING_MAIL_*` | Recuperação de senha por SMTP STARTTLS | `false` até configurar provedor SMTP |
 | `PROTAGONIZA_JOOBLE_ENABLED`, `JOOBLE_API_KEY` | Integração REST Jooble | `false` / vazio (ver [integracao-jooble.md](integracao-jooble.md)) |
 
 ## 4. PostgreSQL, SMTP e retenção de dados
 
-- **PostgreSQL:** roda em rede interna (`internal: true`), `log_error_verbosity=terse` e `logServerErrorDetail=false` no pgJDBC para não vazar valores de parâmetros em logs.
-- **Logs do Nginx (retenção de 30 dias):** o container escreve em `stdout` com rotação local (`max-size: 10m`, `max-file: 3`). Ao coletar logs em arquivo na VPS (`/var/log/protagoniza/nginx/*.log`), instale [infra/nginx/logrotate-protagoniza.conf](../infra/nginx/logrotate-protagoniza.conf) em `/etc/logrotate.d/protagoniza-nginx` (`daily`, `rotate 30`, `maxage 30`).
+- **PostgreSQL:** roda em rede interna (`internal: true`), sem porta publicada no host, com `log_error_verbosity=terse` e `logServerErrorDetail=false` no pgJDBC para não vazar valores de parâmetros em logs.
+- **Actuator:** `/actuator/health` permanece acessível apenas na rede interna Docker para o healthcheck do container; o Nginx responde `404` externamente.
+- **Logs do Nginx (retenção de 30 dias):** o container escreve em `stdout` com rotação local (`max-size: 10m`, `max-file: 3`). Ao coletar logs em arquivo na VPS (`/var/log/protagoniza/nginx/*.log`), instale [infra/nginx/logrotate-protagoniza.conf](../infra/nginx/logrotate-protagoniza.conf) em `/etc/logrotate.d/protagoniza-nginx` (`daily`, `rotate 30`, `maxage 30`). Antes da abertura ao público, revisar a aplicabilidade de obrigações legais de retenção de registros de acesso.
 - **E-mails e provedor SMTP (retenção de 7 dias sob controle do projeto):**
   - A aplicação não armazena conteúdo de e-mails enviados no banco; mantém apenas `password_resets` (hash do token temporário de 30 min, consumido na redefinição).
   - Eventuais logs operacionais de envio mantidos na VPS devem ser rotacionados com retenção máxima de 7 dias.
@@ -55,23 +68,29 @@ Baseie-se em [.env.vps.example](../.env.vps.example) com permissão `chmod 600 .
 
 Use [scripts/operacao/gerenciar_backups.py](../scripts/operacao/gerenciar_backups.py) com armazenamento protegido (`chmod 700` no diretório e `chmod 600` nos arquivos `.dump` e no registro de exclusões):
 
-1. **Backup diário e expiração automática (30 dias):**
-   - Gerar `pg_dump -Fc`, validar o arquivo com `pg_restore --list`, enviar cópia cifrada para armazenamento externo de acesso restrito e executar:
+1. **Backup diário, cópia externa cifrada e expiração automática (30 dias):**
+   - Gerar `pg_dump -Fc`, validar o arquivo com `pg_restore --list`, cifrar (ex.: `age` ou `gpg --symmetric --cipher-algo AES256`) tanto o `.dump` quanto uma cópia do arquivo `exclusoes.jsonl` (do volume `vps-privacy-ledger`) e enviar para armazenamento externo de acesso restrito (para sobreviver à perda total da VPS).
+   - Executar a expiração local diária:
      `python3 scripts/operacao/gerenciar_backups.py expirar --diretorio /var/backups/protagoniza --retencao-dias 30`
 2. **Registro mínimo e automático de exclusões (`vps-privacy-ledger`):**
-   - Em produção (`compose.vps.yaml`), `POST /api/v1/account/deletion` alimenta **automaticamente** o arquivo `/var/lib/protagoniza/exclusoes.jsonl` (montado no volume separado `vps-privacy-ledger`, fora de `vps-postgres-data`) antes do commit transacional (`beforeCommit`), gravando apenas `user_id` e timestamp UTC com permissão `0600` (sem nome ou e-mail). Se a gravação falhar, a transação sofre rollback, preservando a consistência.
-   - Por residir em volume separado, o registro sobrevive à restauração de backups do PostgreSQL.
+   - Em produção (`compose.vps.yaml`), `POST /api/v1/account/deletion` alimenta **automaticamente** o arquivo `/var/lib/protagoniza/exclusoes.jsonl` (montado no volume separado `vps-privacy-ledger`, fora de `vps-postgres-data`) antes do commit transacional (`beforeCommit`), gravando apenas `user_id` e timestamp UTC com permissão `0600` (sem nome ou e-mail). Se a gravação falhar, a transação sofre rollback.
+   - **Atenção operacional:** a escrita em disco e o commit no PostgreSQL não formam uma transação distribuída (2PC). Antes de reaplicar exclusões após uma restauração, conferir a consistência dos `user_id` registrados e manter cópia externa cifrada do `exclusoes.jsonl`.
 3. **Restauração segura (sem ressuscitar contas excluídas):**
-   - Manter a aplicação **indisponível/parada** (`docker compose stop backend frontend`), restaurar o `.dump` em banco isolado ou no PostgreSQL de destino, conferir integridade e executar o SQL transacional de reaplicação antes de religar os serviços:
+   - Manter a aplicação **indisponível/parada** (`docker compose -f compose.vps.yaml stop backend frontend`), restaurar o `.dump` em banco isolado ou no PostgreSQL de destino, conferir integridade e executar o SQL transacional de reaplicação antes de religar os serviços:
      `python3 scripts/operacao/gerenciar_backups.py sql-reaplicacao --registro /var/lib/protagoniza/exclusoes.jsonl`
    - Somente após confirmar a reaplicação das exclusões religar `backend` e `frontend`.
 
 ## 6. Verificações de saúde, atualizações e rollback
 
-- **Healthchecks:** `GET http://127.0.0.1:8088/healthz` (Nginx, `200 ok`), `GET /api/v1/status` (`{"status":"UP"}`) e `/actuator/health` apenas dentro da rede Docker (Nginx responde `404` externamente).
+- **Healthchecks e reinício automático:** os três serviços usam `restart: unless-stopped` e healthchecks explícitos (`pg_isready` no PostgreSQL, `/actuator/health` interno no backend e `/healthz` no Nginx).
+- **Verificações rápidas:** `GET http://127.0.0.1:8088/healthz` (Nginx, `200 ok`), `GET /api/v1/status` (`{"status":"UP"}`) e `/actuator/health` respondendo `404` pela borda pública.
 - **Atualizações:** gerar backup verificado (`pg_dump -Fc`) antes de subir nova versão, executar `docker compose -f compose.vps.yaml --env-file .env.vps up -d --build --wait` e verificar `/healthz` e `/api/v1/status`.
 - **Rollback:** em alterações de esquema destrutivas (como `V11`), o rollback exige restaurar o backup pré-atualização (reaplicando exclusões registradas) junto com a imagem/versão anterior da aplicação.
 
-## 7. Ativação futura da API Jooble
+## 7. Ativação futura e validação controlada da API Jooble
 
-Mantenha `PROTAGONIZA_JOOBLE_ENABLED=false` até obter a chave oficial. Ao ativar, siga [integracao-jooble.md](integracao-jooble.md), inserindo `JOOBLE_API_KEY` exclusivamente no `.env.vps` fora do Git.
+Mantenha `PROTAGONIZA_JOOBLE_ENABLED=false` até obter a chave oficial. Ao ativar, siga [integracao-jooble.md](integracao-jooble.md), inserindo `JOOBLE_API_KEY` exclusivamente no `.env.vps` fora do Git. Para validar em produção sem consumir excessivamente a cota gratuita (100 consultas/dia):
+
+1. Realize apenas **2 a 3 consultas manuais controladas** (1 profissão + cidade conhecida na página 1, 1 termo sem resultados para validar estado vazio e conferência do link HTTPS retornado para o domínio `jooble.org`).
+2. Confirme que os logs do container `backend` não expõem `JOOBLE_API_KEY` nem dados pessoais.
+3. Mantenha os testes automatizados rodando exclusivamente contra stubs/mocks locais, nunca contra a API real.
