@@ -1,3 +1,53 @@
 spring:
   application:
     name: backend
+  mail:
+    properties:
+      "[mail.smtp.auth]": ${PROTAGONIZA_SMTP_AUTH:true}
+      "[mail.smtp.starttls.enable]": ${PROTAGONIZA_SMTP_TLS:true}
+      "[mail.smtp.starttls.required]": ${PROTAGONIZA_SMTP_TLS:true}
+      "[mail.smtp.ssl.checkserveridentity]": true
+      "[mail.smtp.connectiontimeout]": 5000
+      "[mail.smtp.timeout]": 5000
+      "[mail.smtp.writetimeout]": 5000
+  jackson:
+    deserialization:
+      accept-float-as-int: false
+  datasource:
+    hikari:
+      data-source-properties:
+        logServerErrorDetail: false
+  jpa:
+    open-in-view: false
+    hibernate:
+      ddl-auto: validate
+  mvc:
+    problemdetails:
+      enabled: true
+  servlet:
+    multipart:
+      max-file-size: 2MB
+      max-request-size: 3MB
+      file-size-threshold: 2MB
+springdoc:
+  api-docs:
+    enabled: false
+  paths-to-match: /api/v1/**
+logging:
+  level:
+    org.apache.pdfbox: 'OFF'
+management:
+  endpoints:
+    access:
+      default: none
+    web:
+      exposure:
+        include: health
+  endpoint:
+    health:
+      access: read-only
+      show-details: never
+      show-components: never
+  health:
+    mail:
+      enabled: false

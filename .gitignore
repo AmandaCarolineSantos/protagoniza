@@ -3,6 +3,22 @@ target/
 /.m2/
 /backend/${project.build.directory}/
 *.log
+__pycache__/
+*.pyc
+.pytest_cache/
+
+# Backups, registros de exclusão e arquivos sensíveis
+backups/
+*.dump
+*.sql.gz
+*.bak
+*.jsonl
+
+# Lotes intermediários de trabalho local (evidências consolidadas ficam em docs/catalogo/auditoria/)
+/lote/
+/auditoria/
+/LEIA-ME.md
+/docs/proposta-ampliacao-cursos/
 
 # IDEs e sistema operacional
 .idea/

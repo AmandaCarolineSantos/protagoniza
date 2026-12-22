@@ -21,7 +21,8 @@ java -version
 
 ## Arquitetura e desenvolvimento
 
-- Organize o código por funcionalidade abaixo do pacote base. Crie classes e pacotes conforme aparecerem responsabilidades concretas.
+- Organize o código por funcionalidade. Nomeie os pacotes Java abaixo de `br.com.protagoniza` e as pastas de funcionalidades do Angular em português do Brasil, com letras minúsculas e sem acentos. Use nomes como `perfil`, `curriculo` e `capacitacao`.
+- Nomeie as classes e os métodos próprios em português do Brasil, sem acentos nos identificadores. Use `PascalCase` para classes e `camelCase` para métodos, como `ControladorPerfil` e `listarExperiencias`. Preserve nomes exigidos por padrões da linguagem, frameworks e contratos existentes, incluindo métodos derivados do Spring Data e propriedades serializadas.
 - Use controllers para o contrato HTTP, com validação de entrada e códigos de status explícitos. Mantenha regras de negócio em serviços quando houver lógica suficiente para justificar a camada.
 - Use injeção por construtor. Quando houver persistência, concentre o acesso ao banco em repositórios e mantenha entidades fora do contrato HTTP usando DTOs.
 - Mantenha os padrões compartilhados em `application.yaml` e use perfis para diferenças reais entre ambientes. Obtenha credenciais de variáveis de ambiente e mantenha arquivos locais com segredos fora do Git.
