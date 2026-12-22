@@ -1,0 +1,97 @@
+name: protagoniza-vps
+
+x-logs: &bounded-logs
+  driver: local
+  options:
+    max-size: 10m
+    max-file: '3'
+
+services:
+  postgres:
+    image: postgres:17-alpine
+    command: ["postgres", "-c", "log_error_verbosity=terse"]
+    environment:
+      POSTGRES_DB: protagoniza
+      POSTGRES_PASSWORD: ${POSTGRES_ADMIN_PASSWORD:?Set POSTGRES_ADMIN_PASSWORD}
+      APP_DB_PASSWORD: ${APP_DB_PASSWORD:?Set APP_DB_PASSWORD}
+    volumes:
+      - vps-postgres-data:/var/lib/postgresql/data
+      - ./infra/postgres/init-role.sh:/docker-entrypoint-initdb.d/10-app-role.sh:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -U postgres -d protagoniza"]
+      interval: 5s
+      timeout: 3s
+      retries: 12
+    networks: [database]
+    mem_limit: 384m
+    cpus: '0.30'
+    restart: unless-stopped
+    logging: *bounded-logs
+
+  backend:
+    build: ./backend
+    environment:
+      SPRING_DATASOURCE_URL: jdbc:postgresql://postgres:5432/protagoniza
+      SPRING_DATASOURCE_USERNAME: protagoniza
+      SPRING_DATASOURCE_PASSWORD: ${APP_DB_PASSWORD:?Set APP_DB_PASSWORD}
+      SPRING_DATASOURCE_HIKARI_MAXIMUM_POOL_SIZE: '5'
+      SERVER_TOMCAT_THREADS_MAX: '24'
+      SERVER_TOMCAT_THREADS_MIN_SPARE: '2'
+      JAVA_TOOL_OPTIONS: '-XX:MaxRAMPercentage=60 -XX:ActiveProcessorCount=1'
+      JWT_SECRET_BASE64: ${JWT_SECRET_BASE64:?Set JWT_SECRET_BASE64}
+      PROTAGONIZA_JOOBLE_ENABLED: ${PROTAGONIZA_JOOBLE_ENABLED:-false}
+      PROTAGONIZA_CURRICULO_LIMITE: ${PROTAGONIZA_CURRICULO_LIMITE:-5}
+      PROTAGONIZA_CURRICULO_JANELA_SEGUNDOS: ${PROTAGONIZA_CURRICULO_JANELA_SEGUNDOS:-60}
+      PROTAGONIZA_PRIVACIDADE_REGISTRO_EXCLUSOES: ${PROTAGONIZA_PRIVACIDADE_REGISTRO_EXCLUSOES:-/var/lib/protagoniza/exclusoes.jsonl}
+      JOOBLE_API_KEY: ${JOOBLE_API_KEY:-}
+      PROTAGONIZA_RECUPERACAO_ATIVA: ${PROTAGONIZA_RECUPERACAO_ATIVA:-false}
+      PROTAGONIZA_RECUPERACAO_ORIGEM: ${PROTAGONIZA_RECUPERACAO_ORIGEM:-}
+      PROTAGONIZA_RECUPERACAO_REMETENTE: ${PROTAGONIZA_RECUPERACAO_REMETENTE:-}
+      SPRING_MAIL_HOST: ${SPRING_MAIL_HOST:-}
+      SPRING_MAIL_PORT: ${SPRING_MAIL_PORT:-587}
+      SPRING_MAIL_USERNAME: ${SPRING_MAIL_USERNAME:-}
+      SPRING_MAIL_PASSWORD: ${SPRING_MAIL_PASSWORD:-}
+    depends_on:
+      postgres: { condition: service_healthy }
+    volumes:
+      - vps-privacy-ledger:/var/lib/protagoniza
+    healthcheck:
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:8080/actuator/health"]
+      interval: 10s
+      timeout: 5s
+      start_period: 45s
+      retries: 6
+    networks: [application, database]
+    mem_limit: 768m
+    cpus: '0.60'
+    restart: unless-stopped
+    logging: *bounded-logs
+
+  frontend:
+    build:
+      context: ./frontend
+      args:
+        PROTAGONIZA_NGINX_UPLOAD_RATE: ${PROTAGONIZA_NGINX_UPLOAD_RATE:-30r/m}
+    ports:
+      - "127.0.0.1:${HTTP_PORT:-8088}:8080"
+    depends_on:
+      backend: { condition: service_healthy }
+    healthcheck:
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:8080/healthz"]
+      interval: 10s
+      timeout: 3s
+      retries: 6
+    networks: [application]
+    mem_limit: 96m
+    cpus: '0.10'
+    restart: unless-stopped
+    logging: *bounded-logs
+
+networks:
+  application:
+  database:
+    internal: true
+
+volumes:
+  vps-postgres-data:
+  vps-privacy-ledger:
