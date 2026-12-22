@@ -1,0 +1,27 @@
+# Integração de oportunidades com a Jooble
+
+## Busca em portais de emprego
+
+Em **Oportunidades de emprego**, a profissão desejada do perfil aparece como sugestão. A usuária pode editar esse termo ou escrever outro, mesmo sem um objetivo cadastrado. A cidade ou região é opcional para os três portais. A tela monta os links localmente e envia apenas o termo e a localização preenchida ao portal escolhido, quando a usuária abre o link. A consulta e a candidatura acontecem no site externo.
+
+| Portal | Endereço público | Termo | Localização |
+| --- | --- | --- | --- |
+| Indeed | `https://br.indeed.com/jobs` | `q` | `l` |
+| LinkedIn | `https://www.linkedin.com/jobs/search/` | `keywords` | `location` |
+| Jooble | `https://br.jooble.org/SearchResult` | `ukw` | `rgns` |
+
+Os links usam HTTPS, domínios fixos e parâmetros codificados. Abrem em nova aba e continuam disponíveis quando a API da Jooble está desativada. A busca pública segue as regras de cada portal, que pode redirecionar ou pedir login. [Exemplo do Indeed Brasil](https://br.indeed.com/jobs?l=S%C3%A3o+Paulo%2C+SP&q=analista+de+dados) · [Busca pública do LinkedIn](https://www.linkedin.com/jobs/search/?keywords=Analista%20de%20Dados&location=S%C3%A3o%20Paulo) · [Ajuda da Jooble](https://help.jooble.org/pt-PT/support/solutions/articles/60000035074-como-%C3%A9-que-o-jooble-me-pode-ajudar-a-encontrar-um-emprego-)
+
+## Consulta REST da Jooble
+
+O Angular consulta `GET /api/v1/opportunities?location=...&page=1`. A rota exige autenticação, usa a profissão desejada do perfil e encaminha ao provedor somente o nome da profissão, a localização informada, a página e o tamanho da página (20). O backend usa `POST /api/{chave}` no domínio brasileiro, com 3 segundos para conexão e 5 para resposta. Os links retornados são aceitos apenas em HTTPS no domínio Jooble ou em seus subdomínios. A remuneração é exibida com a moeda e o formato enviados pelo provedor, quando disponível. [Contrato REST da Jooble](https://help.jooble.org/en/support/solutions/articles/60001448238-rest-api-documentation)
+
+O contrato recebe palavras-chave e localização. A área do catálogo poderia fornecer palavras-chave adicionais mediante critérios aprovados pela participante. A resposta documentada não inclui campo estruturado de trabalho remoto. O título, a descrição ou a localização podem informar a modalidade explicitamente. O campo `type` representa tipo de vínculo, como tempo integral. A busca atual usa profissão e localização e não inclui gênero, idade ou tempo de afastamento. [Campos documentados pela Jooble](https://help.jooble.org/en/support/solutions/articles/60001448238-rest-api-documentation)
+
+## Solicitar a chave e fazer uma consulta controlada
+
+1. Abra o portal brasileiro, preencha o formulário com nome, cargo, e-mail, website e telefone e solicite a chave da modalidade gratuita. A documentação informa envio por e-mail, chave regional e cota gratuita de 100 consultas diárias, renovadas à meia-noite UTC. [Portal brasileiro](https://br.jooble.org/api/about) · [Limites e chave regional](https://help.jooble.org/en/support/solutions/articles/60001448238-rest-api-documentation)
+2. No `.env` local ou `.env.vps` privado, defina `PROTAGONIZA_JOOBLE_ENABLED=true` e `JOOBLE_API_KEY=...`. Guarde o valor apenas nesse arquivo ou no ambiente do backend. Ambos os arquivos são ignorados pelo Git.
+3. Reinicie o backend, entre no Protagoniza e salve a profissão desejada no perfil. Em **Oportunidades de emprego**, informe uma cidade ou região e faça uma busca na primeira página. Confira os dados disponíveis e o link para a vaga na Jooble.
+
+Sem chave, a API de oportunidades responde 503 e as outras páginas continuam disponíveis. O frontend diferencia resultado vazio, credencial recusada, indisponibilidade, timeout e cota atingida pelas mensagens do backend. Os testes automatizados simulam o provedor e não consomem a cota.

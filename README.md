@@ -1,0 +1,128 @@
+# Protagoniza
+
+Plataforma web de orientação profissional, desenvolvimento de competências e acompanhamento de metas voltada para mulheres, desenvolvida no contexto do desafio **Sisters Build — Tech for Women**.
+
+> **Autora:** Amanda Caroline Sá da Silva Santos  
+> **Identidade visual:** Primária `#6D28D9` · Secundária `#A78BFA` · Fundo `#F5F3FF` · Texto `#1E293B` · Progresso `#16A34A`
+
+---
+
+## Problema, objetivo e público-alvo
+
+Muitas mulheres enfrentam barreiras de informação e planejamento ao iniciar a vida profissional, retornar ao mercado após um período de afastamento ou migrar de área. O **Protagoniza** reúne em um único fluxo acessível o mapeamento de afinidades profissionais, a identificação de lacunas de competências, a recomendação de cursos gratuitos verificados e o acompanhamento prático de metas.
+
+- **Público-alvo:** mulheres em busca do **primeiro emprego**, **recolocação profissional** ou **transição de carreira**.
+
+---
+
+## Principais funcionalidades
+
+- **Orientação profissional (24 perguntas × 4 alternativas):** calcula a afinidade nas 8 áreas profissionais no backend com normalização `0 a 100` e desempate determinístico (sem caráter de diagnóstico psicológico), permitindo explorar as 10 profissões de cada área.
+- **Análise de currículo PDF:** extrai texto localmente (até 2 MiB e 10 páginas), sugere competências do catálogo sem armazenar permanentemente o PDF original e salva apenas o que a usuária confirmar.
+- **Plano de desenvolvimento personalizado (para todas as 80 profissões):** compara as 5 competências exigidas pela profissão desejada com as competências confirmadas pela usuária, lista cursos gratuitos associados, estima o tempo de estudo (sem duplicar cursos repetidos e sem contabilizar carga desconhecida como zero) e gera metas de forma idempotente — inclusive para competências sem cursos cadastrados.
+- **Catálogo de cursos gratuitos:** filtra por competência, diferencia acesso gratuito de situação do certificado (`GRATUITO`, `PAGO`, `NAO_OFERECE`, `NAO_INFORMADO`) e exibe prazos de inscrição quando aplicável.
+- **Metas e visão geral:** criação de metas pessoais, conclusão de metas do plano, barra de progresso consolidada e isolamento completo por usuária.
+- **Oportunidades profissionais:** links públicos seguros (HTTPS) para Indeed, LinkedIn e Jooble, além de integração REST opcional com a API da Jooble (desativada por padrão até configuração de chave própria).
+- **Segurança e privacidade:** cadastro com resposta genérica (`202`), logout com revogação persistente de JWT no PostgreSQL, limite de envios de currículo (`429`), exclusão transacional da própria conta (preservando o catálogo compartilhado) e página pública `/privacidade`.
+
+---
+
+## Quantitativos reais do catálogo (`V9`–`V14`)
+
+| Item do catálogo | Quantidade |
+| --- | ---: |
+| Áreas profissionais | 8 |
+| Profissões | 80 (10 por área) |
+| Competências distintas | 165 |
+| Associações profissão–competência | 400 (exatamente 5 por profissão) |
+| Perguntas vocacionais ativas | 24 |
+| Alternativas ativas | 96 (4 por pergunta) |
+| Associações de pontuação (`0` a `3`) | 192 |
+| Cursos gratuitos cadastrados | 150 (Fundação Bradesco: 30, Udemy: 29, IFRS: 28, EV.G: 25, Santander Open Academy: 20, Sebrae: 18) |
+| Associações curso–competência | 367 (146 competências com curso — 88,5%; 19 sem curso) |
+
+> **Cursos cadastrados × ofertas disponíveis:** dos 150 cursos gratuitos cadastrados (6 instituições), 28 pertencem à turma **IFRS 2026B** (inscrições até **31/12/2026**) e 20 ao **Santander Open Academy** (inscrições até **31/03/2027** ou **30/06/2027**), registrados em `enrollment_deadline`. Após o encerramento das 28 ofertas do IFRS em 31/12/2026, permanecem **122 ofertas abertas** cobrindo **129/165 competências (78,2%)**. As condições das ofertas externas podem mudar e devem ser confirmadas na instituição de origem.
+
+---
+
+## Capturas reais da aplicação
+
+| Página inicial | Resultado de afinidades (8 áreas) |
+| --- | --- |
+| ![Página inicial](docs/capturas/inicio.png) | ![Resultado de afinidades](docs/capturas/orientacao-afinidades.png) |
+
+| Plano de desenvolvimento | Catálogo de cursos gratuitos |
+| --- | --- |
+| ![Plano de desenvolvimento](docs/capturas/plano-desenvolvimento.png) | ![Catálogo de cursos](docs/capturas/catalogo-cursos.png) |
+
+---
+
+## Stack tecnológica e arquitetura
+
+- **Frontend:** Angular 21 (standalone components, signals, lazy routes), TypeScript, Vitest, Nginx não privilegiado.
+- **Backend:** Java 21, Spring Boot, Spring MVC, Spring Security (JWT + PBKDF2-HMAC-SHA256), Spring Data JPA + `JdbcClient`, Apache PDFBox, Flyway (`V1`–`V14`).
+- **Banco e infraestrutura:** PostgreSQL 17, Docker e Docker Compose, Testcontainers, scripts operacionais e de importação em Python 3 (stdlib).
+
+Documentação detalhada:
+- [Arquitetura](docs/arquitetura.md) · [Modelo de dados](docs/modelo-dados.md) · [API REST](docs/api.md)
+- [Jornadas profissionais](docs/jornadas.md) · [Normalização das afinidades](docs/normalizacao-afinidades.md) · [Importação do catálogo](docs/importacao-catalogo.md)
+- [Estratégia de testes](docs/testes.md) · [Segurança e privacidade](docs/seguranca-e-privacidade.md) · [Integração Jooble](docs/integracao-jooble.md) · [Manual de produção (VPS)](docs/deploy.md)
+
+---
+
+## Execução local (Windows / PowerShell)
+
+Pré-requisitos: **Java 21**, **Node.js 24**, **Docker Desktop** (motor Linux) e **Python 3.10+**.
+
+1. Na raiz, copie `.env.example` para `.env` (ignorado pelo Git) e preencha `POSTGRES_PASSWORD` (alfanumérico sem aspas) e `JWT_SECRET_BASE64` (32 bytes aleatórios em Base64):
+
+```powershell
+$jwtBytes = New-Object byte[] 32
+$rng = [System.Security.Cryptography.RandomNumberGenerator]::Create()
+try { $rng.GetBytes($jwtBytes) } finally { $rng.Dispose() }
+[Convert]::ToBase64String($jwtBytes)
+```
+
+2. Suba o PostgreSQL e inicie o backend:
+
+```powershell
+docker compose up -d --wait postgres
+Set-Location backend
+.\mvnw.cmd '-Dspring-boot.run.profiles=dev' spring-boot:run
+```
+
+3. Em outro terminal, inicie o frontend Angular:
+
+```powershell
+Set-Location frontend
+npm.cmd ci
+npm.cmd start
+```
+
+Acesse `http://localhost:4200` (a API fica em `http://localhost:8080/api/v1/status`). Opcionalmente, para testar recuperação de senha local com Mailpit, execute `docker compose --profile email up -d --wait mailpit` e configure as variáveis `PROTAGONIZA_RECUPERACAO_*` e `SPRING_MAIL_*` descritas em [docs/deploy.md](docs/deploy.md).
+
+---
+
+## Como executar os testes
+
+```powershell
+# Backend (em backend/, com Java 21 e Docker ativos)
+.\mvnw.cmd clean verify
+
+# Frontend (em frontend/)
+npm.cmd test -- --watch=false
+npm.cmd run build
+
+# Scripts Python (na raiz)
+py -3 -B -m unittest discover -s scripts/testes -v
+
+# Composição Docker isolada + 3 jornadas + backup/restore + reinício
+py -3 -B -m scripts.testes.validar_composicao
+```
+
+---
+
+## Limitações conhecidas e melhorias futuras
+
+- **Limitações atuais:** 19 das 165 competências ainda não possuem curso gratuito associado (suas metas continuam sendo geradas normalmente); 28 ofertas do IFRS vencem em `31/12/2026` (mantendo 129/165 competências cobertas após essa data); `sinonimos.csv` está vazio; a sessão JWT permanece apenas em memória no navegador; a integração REST da Jooble permanece desativada até a obtenção da chave; o aviso em `/privacidade` aguarda definição do e-mail exclusivo do projeto e revisão final antes da abertura ao público.
+- **Melhorias futuras:** atualização periódica das ofertas de cursos com novas turmas (ex.: IFRS 2027A), ampliação da cobertura das 57 competências sem curso, cadastro de sinônimos para análise de currículo, ativação controlada da API Jooble e implantação em VPS com borda HTTPS e rotina automatizada de backup externo.

@@ -1,0 +1,104 @@
+# Documentação da API REST
+
+Base URL local: `http://localhost:8080/api/v1` (via proxy do frontend: `/api/v1`).
+Autenticação: cabeçalho `Authorization: Bearer <token>` obtido em `POST /api/v1/auth/login` (validade de 15 minutos).
+Respostas de erro seguem RFC 9457 (`ProblemDetail`, `spring.mvc.problemdetails.enabled=true`) sem rastros de pilha.
+
+## 1. Status
+
+| Método | Rota | Auth | Finalidade |
+| --- | --- | --- | --- |
+| `GET` | `/api/v1/status` | Pública | Verifica disponibilidade da API (`{"status":"UP"}`) |
+
+## 2. Autenticação e conta
+
+| Método | Rota | Auth | Status | Finalidade e limites |
+| --- | --- | --- | --- | --- |
+| `POST` | `/api/v1/auth/register` | Pública | `202` | Cadastro com resposta genérica (evita enumeração de e-mails). Limite Nginx: `10r/m` (`429`) |
+| `POST` | `/api/v1/auth/login` | Pública | `200` / `401` | Emite JWT (`Cache-Control: no-store`). Limite Nginx: `10r/m` (`429`) |
+| `POST` | `/api/v1/auth/password-reset/request` | Pública | `202` | Solicita link temporário (30 min) quando SMTP está ativo |
+| `POST` | `/api/v1/auth/password-reset/confirm` | Pública | `204` / `400` | Redefine senha e revoga sessões anteriores (`password_version`) |
+| `POST` | `/api/v1/account/logout` | JWT | `204` | Revoga o JWT atual persistindo seu hash SHA-256 |
+| `POST` | `/api/v1/account/deletion` | JWT | `204` / `400` / `401` | Exclui conta e dados pessoais em transação após confirmação explícita e senha atual |
+
+Exemplo — `POST /api/v1/auth/register` (requisição e resposta `202`):
+```json
+{ "name": "Maria Exemplo", "email": "maria@example.test", "password": "senha-exemplo-segura" }
+```
+```json
+{ "message": "Se o e-mail estiver disponível, sua conta foi criada. Tente entrar ou recuperar sua senha." }
+```
+
+Exemplo — `POST /api/v1/account/deletion` (requisição):
+```json
+{ "currentPassword": "senha-exemplo-segura", "confirmed": true }
+```
+
+## 3. Perfil, experiências e competências
+
+| Método | Rota | Auth | Status | Finalidade |
+| --- | --- | --- | --- | --- |
+| `GET` | `/api/v1/profile/me` | JWT | `200` | Retorna perfil da usuária autenticada (sem campo `age`) |
+| `PUT` | `/api/v1/profile/me` | JWT | `200` / `400` | Atualiza nome, `employmentSituation` (`FIRST_JOB`, `RETURNING_TO_WORK`, `CAREER_TRANSITION`), `monthsAway` (opcional, `≥ 0`), áreas, profissão desejada e `weeklyLearningHours` (`0..168`) |
+| `GET` | `/api/v1/profile/me/experiences` | JWT | `200` | Lista experiências da usuária |
+| `POST` | `/api/v1/profile/me/experiences` | JWT | `201` / `400` | Cadastra experiência (`endedOn >= startedOn`) |
+| `PUT` | `/api/v1/profile/me/experiences/{id}` | JWT | `200` / `404` | Atualiza experiência da própria usuária |
+| `GET` | `/api/v1/profile/me/skills` | JWT | `200` | Lista competências confirmadas |
+| `PUT` | `/api/v1/profile/me/skills` | JWT | `200` / `400` | Substitui o conjunto de `skillIds` confirmados |
+
+## 4. Análise de currículo PDF
+
+| Método | Rota | Auth | Status | Finalidade e limites |
+| --- | --- | --- | --- | --- |
+| `POST` | `/api/v1/resumes/analyze` | JWT | `200` / `400` / `413` / `429` | Recebe `multipart/form-data` (`file` `.pdf`, até 2 MiB, até 10 páginas), retorna apenas `{ "skills": [...] }` sem persistir o PDF. Limite por conta: 5 tentativas/60 s (`429`); Nginx: `30r/m` (`429`) |
+
+## 5. Orientação profissional
+
+| Método | Rota | Auth | Status | Finalidade |
+| --- | --- | --- | --- | --- |
+| `GET` | `/api/v1/orientacao/questionario` | JWT | `200` / `409` | Retorna as 24 perguntas ativas com 4 alternativas cada (sem expor pesos) |
+| `POST` | `/api/v1/orientacao/afinidades` | JWT | `200` / `400` / `409` | Recebe 24 pares `{ perguntaId, alternativaId }` e retorna as 8 áreas com `pontos` brutos e `indice` normalizado (`0..100`) |
+
+Exemplo de resposta — `POST /api/v1/orientacao/afinidades`:
+```json
+{
+  "areas": [
+    { "areaId": 8, "nome": "Educação", "pontos": 24, "indice": 67 }
+  ]
+}
+```
+
+## 6. Catálogo profissional e de cursos
+
+| Método | Rota | Auth | Status | Finalidade |
+| --- | --- | --- | --- | --- |
+| `GET` | `/api/v1/catalog/areas` | JWT | `200` | Lista paginada das áreas profissionais (`page`) |
+| `GET` | `/api/v1/catalog/areas/{id}/professions` | JWT | `200` | Lista paginada das profissões da área (`page`) |
+| `GET` | `/api/v1/catalog/skills` | JWT | `200` | Busca competências por nome ou sinônimo (`q`, `page`) |
+| `GET` | `/api/v1/courses` | JWT | `200` | Lista paginada de cursos gratuitos com filtros combináveis (`skillId`, `institution`, `freeCertificate`, `availableOnly` padrão `true`, `page`), retornando `durationMinutes`, `certificateType`, `enrollmentDeadline`, `enrollmentOpen`, `language` e `lastVerifiedAt` |
+| `GET` | `/api/v1/courses/institutions` | JWT | `200` | Lista ordenada das instituições com cursos gratuitos cadastrados (`{"items":[...]}`) |
+
+## 7. Plano personalizado
+
+| Método | Rota | Auth | Status | Finalidade |
+| --- | --- | --- | --- | --- |
+| `GET` | `/api/v1/plans/preview` | JWT | `200` / `409` | Retorna `target`, `existingSkills`, `missingSkills`, `courses` gratuitos associados e `goals` do plano |
+| `POST` | `/api/v1/plans` | JWT | `200` / `409` | Cria (ou reutiliza) o plano da profissão desejada e gera metas de forma idempotente para cada competência faltante (inclusive as sem cursos) |
+| `POST` | `/api/v1/plans/preview/estimate` | JWT | `200` / `400` | Recebe `{"courseIds":[...]}` (deduplica IDs repetidos) e devolve `{ "totalMinutes", "estimatedWeeks" }` |
+
+## 8. Metas e progresso
+
+| Método | Rota | Auth | Status | Finalidade |
+| --- | --- | --- | --- | --- |
+| `GET` | `/api/v1/goals` | JWT | `200` | Lista paginada de metas da usuária (`page`) |
+| `GET` | `/api/v1/goals/progress` | JWT | `200` | Retorna `{ "completed", "total", "percent" }` |
+| `GET` | `/api/v1/goals/{id}` | JWT | `200` / `404` | Consulta meta da própria usuária |
+| `POST` | `/api/v1/goals` | JWT | `201` / `400` | Cria meta pessoal (`title` até 255 caracteres) |
+| `PATCH` | `/api/v1/goals/{id}` | JWT | `200` / `404` | Renomeia meta pessoal (`developmentPlanId == null`) |
+| `POST` | `/api/v1/goals/{id}/completion` | JWT | `200` / `404` | Marca meta como concluída |
+
+## 9. Oportunidades profissionais
+
+| Método | Rota | Auth | Status | Finalidade |
+| --- | --- | --- | --- | --- |
+| `GET` | `/api/v1/opportunities` | JWT | `200` / `409` / `502` / `503` | Consulta vagas na API Jooble usando a profissão desejada do perfil + `location` + `page`. Retorna `503` quando `PROTAGONIZA_JOOBLE_ENABLED=false` |
