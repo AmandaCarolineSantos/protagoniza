@@ -1,0 +1,121 @@
+import { HttpClient } from '@angular/common/http';
+import { Injectable, inject } from '@angular/core';
+import { ItemCatalogo } from '../perfil/history-api';
+
+export type ClassificacaoCertificado = 'GRATUITO' | 'PAGO' | 'NAO_OFERECE' | 'NAO_INFORMADO';
+
+export function rotuloCertificado(tipo: ClassificacaoCertificado | null | undefined): string {
+  switch (tipo) {
+    case 'GRATUITO':
+      return 'Certificado gratuito';
+    case 'PAGO':
+      return 'Certificado pago';
+    case 'NAO_OFERECE':
+      return 'Não oferece certificado';
+    default:
+      return 'Certificado não informado';
+  }
+}
+
+export function formatarCargaHoraria(minutos: number | null | undefined): string {
+  if (minutos === null || minutos === undefined) {
+    return 'Carga horária indisponível';
+  }
+  if (minutos < 60) {
+    return `${minutos} min`;
+  }
+  const horas = Math.floor(minutos / 60);
+  const resto = minutos % 60;
+  return resto === 0 ? `${horas} h` : `${horas} h ${resto} min (${minutos} min)`;
+}
+
+export function formatarDataCivil(data: string | null | undefined): string {
+  return data ? data.split('-').reverse().join('/') : '';
+}
+
+export interface FiltrosCursos {
+  skillId?: number | null;
+  institution?: string | null;
+  freeCertificate?: boolean;
+  availableOnly?: boolean;
+}
+
+export interface Curso {
+  id: number;
+  title: string;
+  institution: string;
+  description: string;
+  durationMinutes: number | null;
+  accessUrl: string;
+  free: boolean;
+  certificateType: ClassificacaoCertificado;
+  enrollmentDeadline: string | null;
+  enrollmentOpen: boolean;
+  language?: string | null;
+  lastVerifiedAt?: string | null;
+  skillNames: string[];
+}
+
+export interface PreviaPlano {
+  target: ItemCatalogo & { weeklyLearningHours: number | null };
+  existingSkills: ItemCatalogo[];
+  missingSkills: ItemCatalogo[];
+  courses: (Omit<Curso, 'description' | 'free' | 'skillNames'> & { skillId: number })[];
+  goals: { id: number; title: string; completedAt: string | null }[];
+}
+
+export interface EstimativaPlano {
+  totalMinutes: number | null;
+  estimatedWeeks: number | null;
+}
+
+export interface Oportunidade {
+  title: string;
+  company: string | null;
+  location: string | null;
+  source: string | null;
+  listingUrl: string;
+  description: string | null;
+  salary: string | null;
+}
+
+@Injectable({ providedIn: 'root' })
+export class ApiCapacitacao {
+  private readonly http = inject(HttpClient);
+
+  listarCursos(page: number, filtros: FiltrosCursos | number | null = null) {
+    const params: Record<string, string | number | boolean> = { page };
+    if (typeof filtros === 'number') {
+      params['skillId'] = filtros;
+    } else if (filtros) {
+      if (filtros.skillId != null) params['skillId'] = filtros.skillId;
+      if (filtros.institution) params['institution'] = filtros.institution;
+      if (filtros.freeCertificate) params['freeCertificate'] = true;
+      if (filtros.availableOnly === false) params['availableOnly'] = false;
+    }
+    return this.http.get<{ items: Curso[]; hasNext: boolean }>('/api/v1/courses', { params });
+  }
+
+  listarInstituicoes() {
+    return this.http.get<{ items: string[] }>('/api/v1/courses/institutions');
+  }
+
+  consultarPlano() {
+    return this.http.get<PreviaPlano>('/api/v1/plans/preview');
+  }
+
+  gerarPlano() {
+    return this.http.post<PreviaPlano>('/api/v1/plans', {});
+  }
+
+  estimarPlano(courseIds: number[]) {
+    return this.http.post<EstimativaPlano>('/api/v1/plans/preview/estimate', { courseIds });
+  }
+
+  buscarOportunidades(location: string, page: number) {
+    return this.http.get<{ items: Oportunidade[]; reportedTotal: number; hasNext: boolean }>(
+      '/api/v1/opportunities',
+      { params: { location, page } },
+    );
+  }
+}
