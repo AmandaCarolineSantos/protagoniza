@@ -217,8 +217,81 @@ const retorno = await jornada({ situacao: 'RETURNING_TO_WORK', area: 'Recursos H
 const transicao = await jornada({ situacao: 'CAREER_TRANSITION', area: 'Tecnologia da Informação', profissao: 'Analista de Dados', horas: 1 });
 await api(`/goals/${primeiro.meta.id}`, { token: retorno.token, status: 404 });
 await api('/opportunities?location=Cidade%20de%20teste&page=2', { token: transicao.token, status: 503 });
+async function validarRecuperacaoProgressoESessao() {
+  const email = `recuperacao-${randomUUID()}@example.test`;
+  await api('/auth/register', { metodo: 'POST', status: 202, dados: { name: 'Usuária Retomada', email, password: senha } });
+  const respLogin = await fetch(new URL('/api/v1/auth/login', base), {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ email, password: senha }),
+    signal: AbortSignal.timeout(10000),
+  });
+  assert.equal(respLogin.status, 200);
+  const cookieInicial = (respLogin.headers.get('set-cookie') ?? '').split(';')[0];
+  assert.ok(cookieInicial.startsWith('protagoniza_refresh='), 'Login deve emitir cookie HttpOnly de refresh');
+  let token = (await respLogin.json()).accessToken;
+
+  const { perguntas } = await api('/orientacao/questionario', { token });
+  assert.equal(perguntas.length, 24);
+  for (let i = 0; i < 12; i++) {
+    const salva = await api(`/orientacao/respostas/${perguntas[i].id}`, {
+      token, metodo: 'PUT', dados: { alternativaId: perguntas[i].alternativas[0].id, etapaAtual: i },
+    });
+    assert.equal(salva.totalRespondidas, i + 1);
+  }
+
+  // Renova a sessão via cookie HttpOnly + cabeçalho CSRF (rotação de refresh token).
+  const respRefresh = await fetch(new URL('/api/v1/auth/refresh', base), {
+    method: 'POST',
+    headers: { Cookie: cookieInicial, 'X-Protagoniza-Sessao': '1', 'Sec-Fetch-Site': 'same-origin' },
+    signal: AbortSignal.timeout(10000),
+  });
+  assert.equal(respRefresh.status, 200);
+  const cookieRotacionado = (respRefresh.headers.get('set-cookie') ?? '').split(';')[0];
+  assert.notEqual(cookieRotacionado, cookieInicial);
+  token = (await respRefresh.json()).accessToken;
+
+  // Conclui as 24 respostas e calcula/persiste afinidades.
+  for (let i = 12; i < 24; i++) {
+    await api(`/orientacao/respostas/${perguntas[i].id}`, {
+      token, metodo: 'PUT', dados: { alternativaId: perguntas[i].alternativas[0].id, etapaAtual: i },
+    });
+  }
+  const afinidades = (await api('/orientacao/afinidades', { token, metodo: 'POST', dados: {} })).areas;
+  assert.equal(afinidades.length, 8);
+
+  // Revisão: altera 1 resposta, encerra sessão, faz novo login e confirma recuperação + recálculo.
+  const revisada = await api(`/orientacao/respostas/${perguntas[0].id}`, {
+    token, metodo: 'PUT', dados: { alternativaId: perguntas[0].alternativas[1].id, etapaAtual: 0 },
+  });
+  assert.equal(revisada.revisaoPendente, true);
+  await api('/account/logout', { token, metodo: 'POST', status: 204 });
+
+  // Refresh antigo/revogado falha (401); após novo login, o progresso é recuperado.
+  const refreshInvalido = await fetch(new URL('/api/v1/auth/refresh', base), {
+    method: 'POST',
+    headers: { Cookie: cookieInicial, 'X-Protagoniza-Sessao': '1' },
+    signal: AbortSignal.timeout(10000),
+  });
+  assert.equal(refreshInvalido.status, 401);
+
+  const novoToken = await entrar(email);
+  const progresso = await api('/orientacao/progresso', { token: novoToken });
+  assert.equal(progresso.estado, 'COMPLETED');
+  assert.equal(progresso.revisaoPendente, true);
+  assert.equal(progresso.respostas.length, 24);
+  assert.equal(progresso.resultado.length, 8);
+
+  await api('/orientacao/afinidades', { token: novoToken, metodo: 'POST', dados: {} });
+  const aposRecalculo = await api('/orientacao/progresso', { token: novoToken });
+  assert.equal(aposRecalculo.revisaoPendente, false);
+  await api('/account/deletion', { token: novoToken, metodo: 'POST', status: 204, dados: { confirmed: true, password: senha } });
+  console.log('Jornada de recuperação de progresso e renovação de sessão concluída.');
+}
+
 await validarPlanosDoCatalogo(primeiro);
 await validarRecuperacao(primeiro);
+await validarRecuperacaoProgressoESessao();
 
 for (const rota of ['/actuator', '/actuator/health', '/actuator/env']) {
   assert.equal((await fetch(new URL(rota, base))).status, 404, rota);

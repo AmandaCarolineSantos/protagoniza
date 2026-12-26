@@ -29,8 +29,15 @@ describe('Rotas e sessão', () => {
   });
 
   it('redireciona a rota privada de perfil para o login', async () => {
-    await RouterTestingHarness.create('/perfil');
-    expect(TestBed.inject(Router).url).toBe('/entrar');
+    const http = TestBed.inject(HttpTestingController);
+    const harness = await RouterTestingHarness.create();
+    const navegacao = harness.navigateByUrl('/perfil');
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    http
+      .expectOne({ method: 'POST', url: '/api/v1/auth/refresh' })
+      .flush({ detail: 'Sessão expirada' }, { status: 401, statusText: 'Unauthorized' });
+    await navegacao;
+    expect(TestBed.inject(Router).url).toBe('/entrar?retorno=%2Fperfil');
   });
 
   it('oferece recuperação no login e confirma a solicitação com uma mensagem genérica', async () => {
@@ -169,12 +176,25 @@ describe('Rotas e sessão', () => {
     expect(harness.routeNativeElement?.querySelector('h1')?.textContent).toBe('Aviso de privacidade');
     expect(harness.routeNativeElement?.textContent).toContain('não é armazenado permanentemente');
     expect(harness.routeNativeElement?.textContent).toContain('Versão para revisão');
+    expect(
+      harness.routeNativeElement?.querySelector('a[href="mailto:protagoniza.carreiras@gmail.com"]')
+        ?.textContent,
+    ).toContain('protagoniza.carreiras@gmail.com');
   });
 
   it('exibe a indisponibilidade da orientação enquanto o questionário estiver vazio', () => {
     const http = TestBed.inject(HttpTestingController);
     const pagina = TestBed.createComponent(PaginaOrientacao);
     http.expectOne('/api/v1/orientacao/questionario').flush({ perguntas: [] });
+    http.expectOne('/api/v1/orientacao/progresso').flush({
+      estado: 'NOT_STARTED',
+      etapaAtual: 0,
+      revisaoPendente: false,
+      atualizadoEm: null,
+      concluidoEm: null,
+      respostas: [],
+      resultado: [],
+    });
     pagina.detectChanges();
     expect(pagina.nativeElement.textContent).toContain(
       'O questionário ainda está sendo preparado.',
@@ -211,16 +231,39 @@ describe('Rotas e sessão', () => {
       alternativas: [{ id: indice + 25, texto: 'Alternativa de teste' }],
     }));
     http.expectOne('/api/v1/orientacao/questionario').flush({ perguntas });
+    http.expectOne('/api/v1/orientacao/progresso').flush({
+      estado: 'NOT_STARTED',
+      etapaAtual: 0,
+      revisaoPendente: false,
+      atualizadoEm: null,
+      concluidoEm: null,
+      respostas: [],
+      resultado: [],
+    });
     pagina.detectChanges();
     const elemento: HTMLElement = pagina.nativeElement;
     const botao = elemento.querySelector<HTMLButtonElement>('button[type=submit]')!;
     expect(botao.disabled).toBe(true);
-    for (const pergunta of perguntas) {
+    for (const [indice, pergunta] of perguntas.entries()) {
       expect(elemento.querySelector('legend')!.textContent).toBe(pergunta.texto);
       elemento.querySelector<HTMLInputElement>('input[type=radio]')!.click();
+      http
+        .expectOne({ method: 'PUT', url: `/api/v1/orientacao/respostas/${pergunta.id}` })
+        .flush({
+          perguntaId: pergunta.id,
+          alternativaId: pergunta.alternativas[0].id,
+          totalRespondidas: indice + 1,
+          revisaoPendente: false,
+          atualizadoEm: new Date().toISOString(),
+        });
       pagina.detectChanges();
       expect(botao.disabled).toBe(false);
       elemento.querySelector('form')!.dispatchEvent(new Event('submit', { cancelable: true }));
+      if (indice + 1 < perguntas.length) {
+        http
+          .expectOne({ method: 'PUT', url: '/api/v1/orientacao/progresso/etapa' })
+          .flush(null, { status: 204, statusText: 'No Content' });
+      }
       pagina.detectChanges();
     }
     const pedido = http.expectOne({ method: 'POST', url: '/api/v1/orientacao/afinidades' });
@@ -268,14 +311,36 @@ describe('Rotas e sessão', () => {
         { id: 2, texto: 'Pergunta B', alternativas: [{ id: 22, texto: 'Resposta B' }] },
       ],
     });
+    http.expectOne('/api/v1/orientacao/progresso').flush({
+      estado: 'NOT_STARTED',
+      etapaAtual: 0,
+      revisaoPendente: false,
+      atualizadoEm: null,
+      concluidoEm: null,
+      respostas: [],
+      resultado: [],
+    });
     pagina.detectChanges();
     const elemento: HTMLElement = pagina.nativeElement;
     elemento.querySelector<HTMLInputElement>('input')!.click();
+    http.expectOne({ method: 'PUT', url: '/api/v1/orientacao/respostas/1' }).flush({
+      perguntaId: 1,
+      alternativaId: 11,
+      totalRespondidas: 1,
+      revisaoPendente: false,
+      atualizadoEm: new Date().toISOString(),
+    });
     elemento.querySelector('form')!.dispatchEvent(new Event('submit', { cancelable: true }));
+    http
+      .expectOne({ method: 'PUT', url: '/api/v1/orientacao/progresso/etapa' })
+      .flush(null, { status: 204, statusText: 'No Content' });
     pagina.detectChanges();
     expect(elemento.querySelector('legend')?.textContent).toBe('Pergunta B');
     expect(elemento.querySelector<HTMLButtonElement>('button[type=submit]')!.disabled).toBe(true);
     elemento.querySelector<HTMLButtonElement>('button[type=button]')!.click();
+    http
+      .expectOne({ method: 'PUT', url: '/api/v1/orientacao/progresso/etapa' })
+      .flush(null, { status: 204, statusText: 'No Content' });
     pagina.detectChanges();
     expect(elemento.querySelector('legend')?.textContent).toBe('Pergunta A');
     expect(elemento.querySelector<HTMLInputElement>('input')!.checked).toBe(true);

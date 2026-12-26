@@ -8,7 +8,7 @@ import org.testcontainers.postgresql.PostgreSQLContainer;
 
 @TestConfiguration(proxyBeanMethods = false)
 @Import(ConfiguracaoJwtDeTeste.class)
-class ConfiguracaoPostgresDeTeste {
+public class ConfiguracaoPostgresDeTeste {
 
     @Bean
     @ServiceConnection

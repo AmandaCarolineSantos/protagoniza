@@ -20,6 +20,7 @@ class TesteTokensDeAcesso {
     private final ConfiguracaoJwt configuration = new ConfiguracaoJwt();
     private final RepositorioContaUsuaria contas = mock(RepositorioContaUsuaria.class);
     private final RevogacoesToken revogacoes = mock(RevogacoesToken.class);
+    private final RepositorioSessoes sessoes = mock(RepositorioSessoes.class);
     private final String secret = gerarChaveAleatoria();
 
     @Test
@@ -29,7 +30,8 @@ class TesteTokensDeAcesso {
         var tokens = new TokensDeAcesso(configuration.codificadorJwt(key), Clock.fixed(now, ZoneOffset.UTC));
 
         when(contas.existsByIdAndVersaoSenha(12L, 2)).thenReturn(true);
-        var jwt = configuration.decodificadorJwt(key, contas, revogacoes).decode(tokens.emitir(12L, 2).getTokenValue());
+        var jwt = configuration.decodificadorJwt(key, contas, revogacoes, sessoes, Clock.fixed(now, ZoneOffset.UTC))
+                .decode(tokens.emitir(12L, 2).getTokenValue());
 
         assertThat(jwt.getSubject()).isEqualTo("12");
         assertThat(jwt.getIssuedAt()).isEqualTo(now);
@@ -38,12 +40,26 @@ class TesteTokensDeAcesso {
     }
 
     @Test
+    void limitaExpiracaoDoJwtAoLimiteAbsolutoDaSessao() {
+        Instant now = Instant.now().truncatedTo(ChronoUnit.SECONDS);
+        Instant limiteSessao = now.plusSeconds(300);
+        var familia = java.util.UUID.randomUUID();
+        var key = configuration.chaveJwt(secret);
+        var tokens = new TokensDeAcesso(configuration.codificadorJwt(key), Clock.fixed(now, ZoneOffset.UTC));
+
+        var emitido = tokens.emitir(12L, 1, familia, limiteSessao);
+        assertThat(emitido.getExpiresAt()).isEqualTo(limiteSessao);
+        assertThat(emitido.getClaimAsString("sid")).isEqualTo(familia.toString());
+    }
+
+    @Test
     void rejeitaTokenAssinadoComOutraChave() {
         var key = configuration.chaveJwt(secret);
         var otherKey = configuration.chaveJwt(gerarChaveAleatoria());
         var tokens = new TokensDeAcesso(configuration.codificadorJwt(otherKey), Clock.systemUTC());
 
-        assertThatThrownBy(() -> configuration.decodificadorJwt(key, contas, revogacoes).decode(tokens.emitir(12L, 0).getTokenValue()))
+        assertThatThrownBy(() -> configuration.decodificadorJwt(key, contas, revogacoes, sessoes, Clock.systemUTC())
+                .decode(tokens.emitir(12L, 0).getTokenValue()))
                 .isInstanceOf(JwtException.class);
     }
 
@@ -53,7 +69,8 @@ class TesteTokensDeAcesso {
         var earlierClock = Clock.fixed(Instant.now().minusSeconds(1_800), ZoneOffset.UTC);
         var tokens = new TokensDeAcesso(configuration.codificadorJwt(key), earlierClock);
 
-        assertThatThrownBy(() -> configuration.decodificadorJwt(key, contas, revogacoes).decode(tokens.emitir(12L, 0).getTokenValue()))
+        assertThatThrownBy(() -> configuration.decodificadorJwt(key, contas, revogacoes, sessoes, Clock.systemUTC())
+                .decode(tokens.emitir(12L, 0).getTokenValue()))
                 .isInstanceOf(JwtException.class);
     }
 

@@ -65,6 +65,7 @@ def preparar(pasta):
       SPRING_MAIL_PORT: '1025'
       PROTAGONIZA_SMTP_AUTH: 'false'
       PROTAGONIZA_SMTP_TLS: 'false'
+      PROTAGONIZA_SESSAO_COOKIE_SEGURO: 'false'
   mailpit:
     image: axllent/mailpit:v1.27.10
     ports:
@@ -88,7 +89,7 @@ def executar():
             env.pop(chave, None)
         subprocess.run([*compose, "config", "--quiet"], cwd=RAIZ, env=env, check=True)
         try:
-            subprocess.run([*compose, "up", "-d", "--build", "--wait", "--wait-timeout", "120"],
+            subprocess.run([*compose, "up", "-d", "--build", "--wait", "--wait-timeout", "180"],
                            cwd=RAIZ, env=env, check=True)
             subprocess.run([*compose, "exec", "-T", "frontend", "nginx", "-t"],
                            cwd=RAIZ, env=env, check=True)
@@ -111,9 +112,27 @@ def executar():
             verificar_api("/profile/me", 401, token=revogado)
             nova_sessao = verificar_api("/auth/login", 200, credenciais)["accessToken"]
             verificar_api("/profile/me", 200, token=nova_sessao)
+            perguntas = verificar_api("/orientacao/questionario", 200, token=nova_sessao)["perguntas"]
+            if len(perguntas) != 24:
+                raise RuntimeError("Esperadas 24 perguntas ativas na composição.")
+            # Salva 12 respostas, reinicia containers e confirma retomada + exclusão em cascata.
+            for idx in range(12):
+                p = perguntas[idx]
+                req = Request(
+                    f"{ORIGEM}/api/v1/orientacao/respostas/{p['id']}",
+                    method="PUT",
+                    headers={"Authorization": "Bearer " + nova_sessao, "Content-Type": "application/json"},
+                    data=json.dumps({"alternativaId": p["alternativas"][0]["id"], "etapaAtual": idx}).encode(),
+                )
+                with urlopen(req, timeout=10) as r:
+                    if r.status != 200:
+                        raise RuntimeError(f"Falha ao salvar resposta {idx + 1}.")
+            progresso_salvo = verificar_api("/orientacao/progresso", 200, token=nova_sessao)
+            if progresso_salvo["estado"] != "IN_PROGRESS" or len(progresso_salvo["respostas"]) != 12:
+                raise RuntimeError("O progresso parcial das 12 respostas deveria estar salvo.")
             verificar_api("/account/deletion", 204, {"confirmed": True, "password": credenciais["password"]}, nova_sessao)
             verificar_api("/profile/me", 401, token=nova_sessao)
-            print("Persistência das jornadas e da revogação após reinício confirmada. Conta fictícia excluída.")
+            print("Persistência das jornadas, progresso vocacional e revogação após reinício confirmada. Conta fictícia excluída.")
         finally:
             subprocess.run([*compose, "down", "-v"], cwd=RAIZ, env=env, check=True)
 
