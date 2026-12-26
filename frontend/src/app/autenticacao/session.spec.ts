@@ -291,4 +291,191 @@ describe('Sessão e renovação automática', () => {
     expect(sessao.sessaoExpirada()).toBe(false);
     expect(sessao.falhaTemporariaConexao()).toBe(true);
   });
+
+  it('BUG-E2E-001: com Web Locks ativo, não reutiliza token rejeitado em 401 mesmo com expiresAt futuro', async () => {
+    const http = TestBed.inject(HttpTestingController);
+    const client = TestBed.inject(HttpClient);
+    const sessao = TestBed.inject(Sessao);
+    const locksOriginal = Object.getOwnPropertyDescriptor(navigator, 'locks');
+    Object.defineProperty(navigator, 'locks', {
+      configurable: true,
+      value: {
+        request: (_nome: string, cb: () => Promise<void>) => Promise.resolve(cb()),
+      },
+    });
+    try {
+      const jwt = (sub: string, id: string) =>
+        `eyJhbGciOiJIUzI1NiJ9.${btoa(JSON.stringify({ sub, jti: id }))}.sig`;
+      const tokenRejeitado = jwt('10', 't1');
+      const tokenNovo = jwt('10', 't2');
+
+      sessao.autenticar('reg@example.test', 'senha segura de teste').subscribe();
+      http.expectOne('/api/v1/auth/login').flush({
+        accessToken: tokenRejeitado,
+        expiresAt: new Date(Date.now() + 900_000).toISOString(),
+      });
+
+      let resposta: unknown = null;
+      client.get('/api/v1/profile/me').subscribe((r) => (resposta = r));
+      http
+        .expectOne('/api/v1/profile/me')
+        .flush({ detail: 'Revogado' }, { status: 401, statusText: 'Unauthorized' });
+
+      await new Promise((resolve) => setTimeout(resolve, 0));
+      const refresh = http.expectOne({ method: 'POST', url: '/api/v1/auth/refresh' });
+      refresh.flush({
+        accessToken: tokenNovo,
+        expiresAt: new Date(Date.now() + 900_000).toISOString(),
+      });
+
+      await new Promise((resolve) => setTimeout(resolve, 0));
+      const retry = http.expectOne('/api/v1/profile/me');
+      expect(retry.request.headers.get('Authorization')).toBe(`Bearer ${tokenNovo}`);
+      retry.flush({ name: 'Ana' });
+      expect(resposta).toEqual({ name: 'Ana' });
+    } finally {
+      if (locksOriginal) {
+        Object.defineProperty(navigator, 'locks', locksOriginal);
+      } else {
+        delete (navigator as { locks?: unknown }).locks;
+      }
+    }
+  });
+
+  it('BUG-E2E-001: com Web Locks ativo, encerra sessão e redireciona se refresh falhar após 401 com expiresAt futuro', async () => {
+    const http = TestBed.inject(HttpTestingController);
+    const client = TestBed.inject(HttpClient);
+    const sessao = TestBed.inject(Sessao);
+    const locksOriginal = Object.getOwnPropertyDescriptor(navigator, 'locks');
+    Object.defineProperty(navigator, 'locks', {
+      configurable: true,
+      value: {
+        request: (_nome: string, cb: () => Promise<void>) => Promise.resolve(cb()),
+      },
+    });
+    try {
+      sessao.autenticar('rev@example.test', 'senha segura de teste').subscribe();
+      http.expectOne('/api/v1/auth/login').flush({
+        accessToken: 'token-revogado-antes-expirar',
+        expiresAt: new Date(Date.now() + 900_000).toISOString(),
+      });
+
+      const harness = await RouterTestingHarness.create('/metas');
+      http.expectOne('/api/v1/goals?page=0').flush({ items: [], hasNext: false });
+      http.expectOne('/api/v1/goals/progress').flush({ completed: 0, total: 0, percent: 0 });
+
+      let falhou = false;
+      client.get('/api/v1/goals/progress').subscribe({ error: () => (falhou = true) });
+      http
+        .expectOne('/api/v1/goals/progress')
+        .flush({ detail: 'Revogado' }, { status: 401, statusText: 'Unauthorized' });
+
+      await new Promise((resolve) => setTimeout(resolve, 0));
+      http
+        .expectOne({ method: 'POST', url: '/api/v1/auth/refresh' })
+        .flush({ detail: 'Sessão revogada' }, { status: 401, statusText: 'Unauthorized' });
+
+      await new Promise((resolve) => setTimeout(resolve, 0));
+      await harness.fixture.whenStable();
+      expect(falhou).toBe(true);
+      expect(sessao.authenticated()).toBe(false);
+      expect(TestBed.inject(Router).url).toBe('/entrar?motivo=expirada&retorno=%2Fmetas');
+    } finally {
+      if (locksOriginal) {
+        Object.defineProperty(navigator, 'locks', locksOriginal);
+      } else {
+        delete (navigator as { locks?: unknown }).locks;
+      }
+    }
+  });
+
+  it('BUG-E2E-001: reutiliza token novo renovado por outra aba da mesma conta durante espera no Web Lock', async () => {
+    const http = TestBed.inject(HttpTestingController);
+    const client = TestBed.inject(HttpClient);
+    const sessao = TestBed.inject(Sessao);
+    const jwt = (sub: string, id: string) =>
+      `eyJhbGciOiJIUzI1NiJ9.${btoa(JSON.stringify({ sub, jti: id }))}.sig`;
+    const tokenAntigo = jwt('55', 'antigo');
+    const tokenOutraAba = jwt('55', 'outra-aba');
+
+    const locksOriginal = Object.getOwnPropertyDescriptor(navigator, 'locks');
+    Object.defineProperty(navigator, 'locks', {
+      configurable: true,
+      value: {
+        request: (_nome: string, cb: () => Promise<void>) => {
+          // Simula outra aba concluindo o refresh e notificando via BroadcastChannel antes do lock liberar.
+          sessao.processarMensagemOutraAba({
+            tipo: 'renovada',
+            contaId: '55',
+            token: {
+              accessToken: tokenOutraAba,
+              expiresAt: new Date(Date.now() + 900_000).toISOString(),
+            },
+          });
+          return Promise.resolve(cb());
+        },
+      },
+    });
+    try {
+      sessao.autenticar('aba@example.test', 'senha segura de teste').subscribe();
+      http.expectOne('/api/v1/auth/login').flush({
+        accessToken: tokenAntigo,
+        expiresAt: new Date(Date.now() + 900_000).toISOString(),
+      });
+
+      let ok = false;
+      client.get('/api/v1/profile/me').subscribe(() => (ok = true));
+      http
+        .expectOne('/api/v1/profile/me')
+        .flush({ detail: 'Antigo' }, { status: 401, statusText: 'Unauthorized' });
+
+      await new Promise((resolve) => setTimeout(resolve, 0));
+      http.expectNone('/api/v1/auth/refresh');
+      const retry = http.expectOne('/api/v1/profile/me');
+      expect(retry.request.headers.get('Authorization')).toBe(`Bearer ${tokenOutraAba}`);
+      retry.flush({ name: 'Mesma Conta' });
+      expect(ok).toBe(true);
+    } finally {
+      if (locksOriginal) {
+        Object.defineProperty(navigator, 'locks', locksOriginal);
+      } else {
+        delete (navigator as { locks?: unknown }).locks;
+      }
+    }
+  });
+
+  it('trata segundo HTTP 401 após renovação encerrando sessão sem loop de refresh', async () => {
+    const http = TestBed.inject(HttpTestingController);
+    const client = TestBed.inject(HttpClient);
+    const sessao = TestBed.inject(Sessao);
+
+    sessao.autenticar('loop@example.test', 'senha segura de teste').subscribe();
+    http.expectOne('/api/v1/auth/login').flush({
+      accessToken: 'token-1',
+      expiresAt: new Date(Date.now() + 900_000).toISOString(),
+    });
+
+    const harness = await RouterTestingHarness.create('/metas');
+    http.expectOne('/api/v1/goals?page=0').flush({ items: [], hasNext: false });
+    http.expectOne('/api/v1/goals/progress').flush({ completed: 0, total: 0, percent: 0 });
+
+    let statusFinal = 0;
+    client.get('/api/v1/goals/progress').subscribe({ error: (e) => (statusFinal = e.status) });
+    http
+      .expectOne('/api/v1/goals/progress')
+      .flush({ detail: '401 #1' }, { status: 401, statusText: 'Unauthorized' });
+    http.expectOne({ method: 'POST', url: '/api/v1/auth/refresh' }).flush({
+      accessToken: 'token-2',
+      expiresAt: new Date(Date.now() + 900_000).toISOString(),
+    });
+    http
+      .expectOne('/api/v1/goals/progress')
+      .flush({ detail: '401 #2' }, { status: 401, statusText: 'Unauthorized' });
+
+    await harness.fixture.whenStable();
+    http.expectNone('/api/v1/auth/refresh');
+    expect(statusFinal).toBe(401);
+    expect(sessao.authenticated()).toBe(false);
+    expect(TestBed.inject(Router).url).toBe('/entrar?motivo=expirada&retorno=%2Fmetas');
+  });
 });

@@ -152,10 +152,15 @@ export class Sessao {
       );
   }
 
-  renovarDetalhado(): Observable<ResultadoRenovacao> {
+  renovarDetalhado(opcoes?: {
+    tokenRejeitado?: string | null;
+    contaEsperada?: string | null;
+  }): Observable<ResultadoRenovacao> {
     if (this.renovacaoEmAndamento) {
       return this.renovacaoEmAndamento;
     }
+    const tokenRejeitado = opcoes?.tokenRejeitado ?? null;
+    const contaEsperada = opcoes?.contaEsperada ?? this.contaAtual();
     const executarRefresh = (): Observable<ResultadoRenovacao> =>
       this.http
         .post<RespostaToken>('/api/v1/auth/refresh', null, {
@@ -183,9 +188,17 @@ export class Sessao {
         ? from(
             new Promise<ResultadoRenovacao>((resolve) => {
               void navigator.locks.request('protagoniza-sessao-refresh', () => {
-                // Se outra aba já renovou enquanto aguardávamos o lock, reutiliza o token em memória.
+                // Reutiliza o token em memória apenas se for diferente do token rejeitado,
+                // pertencer à mesma conta e não estiver próximo da expiração.
                 const jaAtualizado = this.obterTokenDeAcesso();
-                if (jaAtualizado && !this.precisaRenovarProativamente()) {
+                const contaAtual = this.contaAtual();
+                const mesmaConta = !contaEsperada || !contaAtual || contaAtual === contaEsperada;
+                if (
+                  jaAtualizado &&
+                  jaAtualizado !== tokenRejeitado &&
+                  mesmaConta &&
+                  !this.precisaRenovarProativamente()
+                ) {
                   resolve({ status: 'ok', accessToken: jaAtualizado });
                   return Promise.resolve();
                 }
@@ -382,45 +395,65 @@ export const interceptarTokenDeAcesso: HttpInterceptorFn = (request, next) => {
             session.encerrar(true);
             return throwError(() => error);
           }
-          // Tenta renovar a sessão no máximo uma vez por ciclo de falha 401.
-          return session.renovarDetalhado().pipe(
-            switchMap((resultado) => {
-              if (resultado.status === 'temporaria') {
-                // Erro temporário (rede, 429, 503): preserva a tela e o formulário sem deslogar.
-                return throwError(() => resultado.erro ?? error);
-              }
-              if (resultado.status === 'invalida') {
-                session.encerrar(true);
-                const destino = destinoInternoSeguro(router.url);
-                void router.navigate(['/entrar'], {
-                  queryParams: {
-                    motivo: 'expirada',
-                    ...(destino ? { retorno: destino } : {}),
-                  },
-                });
-                return throwError(() => error);
-              }
-              const contaDepois = session.contaAtual();
-              if (contaAntes && contaDepois && contaAntes !== contaDepois) {
-                return throwError(() => error);
-              }
-              if (!requisicaoPodeRepetirApos401(request)) {
-                return throwError(
-                  () =>
-                    new HttpErrorResponse({
-                      status: 409,
-                      statusText: 'Session Refreshed',
-                      url: request.url,
-                      error: {
-                        detail:
-                          'Sua sessão foi renovada com segurança. Clique novamente para enviar.',
-                      },
-                    }),
+          // Tenta renovar a sessão no máximo uma vez por ciclo de falha 401,
+          // informando o token rejeitado para o Web Lock não reutilizá-lo.
+          return session
+            .renovarDetalhado({ tokenRejeitado: tokenInicial, contaEsperada: contaAntes })
+            .pipe(
+              switchMap((resultado) => {
+                if (resultado.status === 'temporaria') {
+                  // Erro temporário (rede, 429, 503): preserva a tela e o formulário sem deslogar.
+                  return throwError(() => resultado.erro ?? error);
+                }
+                if (resultado.status === 'invalida') {
+                  session.encerrar(true);
+                  const destino = destinoInternoSeguro(router.url);
+                  void router.navigate(['/entrar'], {
+                    queryParams: {
+                      motivo: 'expirada',
+                      ...(destino ? { retorno: destino } : {}),
+                    },
+                  });
+                  return throwError(() => error);
+                }
+                const contaDepois = session.contaAtual();
+                if (contaAntes && contaDepois && contaAntes !== contaDepois) {
+                  return throwError(() => error);
+                }
+                if (!requisicaoPodeRepetirApos401(request)) {
+                  return throwError(
+                    () =>
+                      new HttpErrorResponse({
+                        status: 409,
+                        statusText: 'Session Refreshed',
+                        url: request.url,
+                        error: {
+                          detail:
+                            'Sua sessão foi renovada com segurança. Clique novamente para enviar.',
+                        },
+                      }),
+                  );
+                }
+                return enviarComToken(request, next, resultado.accessToken).pipe(
+                  catchError((erroRepeticao: unknown) => {
+                    if (
+                      erroRepeticao instanceof HttpErrorResponse &&
+                      erroRepeticao.status === 401
+                    ) {
+                      session.encerrar(true);
+                      const destino = destinoInternoSeguro(router.url);
+                      void router.navigate(['/entrar'], {
+                        queryParams: {
+                          motivo: 'expirada',
+                          ...(destino ? { retorno: destino } : {}),
+                        },
+                      });
+                    }
+                    return throwError(() => erroRepeticao);
+                  }),
                 );
-              }
-              return enviarComToken(request, next, resultado.accessToken);
-            }),
-          );
+              }),
+            );
         }),
       ),
     ),
