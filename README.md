@@ -118,7 +118,14 @@ py -3 -B -m unittest discover -s scripts/testes -v
 
 # Composição Docker isolada + 3 jornadas + backup/restore + reinício
 py -3 -B -m scripts.testes.validar_composicao
+
+# Suíte End-to-End Playwright (56 casos únicos / 138 execuções em 5 navegadores/dispositivos)
+py -3 -B scripts/testes/ambiente_e2e.py up
+Set-Location frontend; npm.cmd run e2e
+Set-Location ..; py -3 -B scripts/testes/ambiente_e2e.py down
 ```
+
+Detalhes da cobertura e resultados da auditoria funcional estão em [docs/testes.md](docs/testes.md), [docs/testes-e2e-playwright.md](docs/testes-e2e-playwright.md) e [docs/relatorio-auditoria-funcional.md](docs/relatorio-auditoria-funcional.md).
 
 ---
 

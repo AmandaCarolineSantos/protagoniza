@@ -1,0 +1,166 @@
+competencia,cursos_antes,cursos_pucrs_propostos,cursos_depois_projecao,coberta_antes,coberta_depois_projecao,coberta_pos_ifrs_antes,coberta_pos_ifrs_depois_projecao,cert_gratuito_antes,cert_gratuito_depois_projecao
+Acessibilidade Digital,1,1,2,true,true,true,true,1,2
+Administração de Benefícios,0,0,0,false,false,false,false,0,0
+Administração Escolar,1,0,1,true,true,false,false,1,1
+Análise de Crédito,0,0,0,false,false,false,false,0,0
+Análise de Custos,1,0,1,true,true,false,false,1,1
+Análise de Dados,9,5,14,true,true,true,true,8,13
+Análise de Indicadores,4,1,5,true,true,true,true,3,4
+Análise de Métricas Digitais,3,1,4,true,true,true,true,3,4
+Análise de Perfis Profissionais,1,0,1,true,true,true,true,0,0
+Análise Financeira,1,2,3,true,true,true,true,1,3
+Apuração de Tributos,0,0,0,false,false,false,false,0,0
+Atendimento ao Cliente,6,0,6,true,true,true,true,3,3
+Atenção aos Detalhes,1,0,1,true,true,true,true,1,1
+Automação de Testes,2,0,2,true,true,true,true,0,0
+Avaliação da Aprendizagem,2,0,2,true,true,false,false,2,2
+Avaliação de Desempenho,2,0,2,true,true,true,true,1,1
+Banco de Dados SQL,2,0,2,true,true,true,true,1,1
+Business Intelligence,3,0,3,true,true,true,true,2,2
+Comunicação,10,1,11,true,true,true,true,9,10
+Conciliação Bancária,0,0,0,false,false,false,false,0,0
+Conciliação Contábil,0,0,0,false,false,false,false,0,0
+Conferência de Mercadorias,0,0,0,false,false,false,false,0,0
+Contabilidade,4,0,4,true,true,true,true,3,3
+Contabilidade Básica,5,0,5,true,true,true,true,4,4
+Contabilidade Gerencial,2,0,2,true,true,true,true,2,2
+Contas a Pagar e a Receber,0,0,0,false,false,false,false,0,0
+Controladoria,1,1,2,true,true,true,true,1,2
+Controle de Expedição,0,0,0,false,false,false,false,0,0
+Controle de Mercadorias,0,0,0,false,false,false,false,0,0
+Criatividade,2,2,4,true,true,true,true,2,4
+CRM,3,0,3,true,true,true,true,2,2
+Demonstrações Contábeis,2,1,3,true,true,true,true,1,2
+Desenvolvimento Back-end,5,0,5,true,true,true,true,3,3
+Desenvolvimento de APIs REST,2,0,2,true,true,true,true,1,1
+Desenvolvimento Front-end,4,0,4,true,true,true,true,1,1
+Desenvolvimento Infantil,0,1,1,false,true,false,true,0,1
+Desenvolvimento Organizacional,1,2,3,true,true,true,true,1,3
+Desenvolvimento Web Responsivo,1,0,1,true,true,true,true,0,0
+Design de Interfaces,4,2,6,true,true,true,true,2,4
+Design Gráfico,4,1,5,true,true,true,true,0,1
+Design Instrucional,2,0,2,true,true,true,true,2,2
+Didática,3,0,3,true,true,true,true,3,3
+Documentação Técnica,3,0,3,true,true,true,true,3,3
+Edição de Vídeos,2,0,2,true,true,true,true,1,1
+Educação a Distância,2,1,3,true,true,true,true,2,3
+Educação Inclusiva,1,1,2,true,true,false,true,1,2
+Elaboração de Relatórios,6,0,6,true,true,true,true,6,6
+Emissão de Notas Fiscais,1,0,1,true,true,true,true,0,0
+Entrevistas por Competências,1,0,1,true,true,true,true,0,0
+Escrituração Contábil,1,0,1,true,true,true,true,1,1
+Escrituração Fiscal,1,0,1,true,true,false,false,1,1
+Escuta Ativa,3,1,4,true,true,true,true,2,3
+eSocial,1,0,1,true,true,true,true,1,1
+ETL,1,0,1,true,true,true,true,1,1
+Excel,9,0,9,true,true,true,true,8,8
+Faturamento,0,0,0,false,false,false,false,0,0
+Ferramentas de Design,4,0,4,true,true,true,true,0,0
+Fluxo de Caixa,2,0,2,true,true,true,true,1,1
+Folha de Pagamento,1,0,1,true,true,true,true,0,0
+Frameworks Front-end,1,0,1,true,true,true,true,0,0
+Gestão Administrativa,4,1,5,true,true,true,true,4,5
+Gestão de Agendas,3,0,3,true,true,true,true,3,3
+Gestão de Cargos e Salários,0,0,0,false,false,false,false,0,0
+Gestão de Compras,1,0,1,true,true,true,true,0,0
+Gestão de Conflitos,2,0,2,true,true,true,true,2,2
+Gestão de E-commerce,1,1,2,true,true,true,true,0,1
+Gestão de Equipes,4,1,5,true,true,true,true,4,5
+Gestão de Estoque,4,0,4,true,true,true,true,3,3
+Gestão de Fornecedores,1,0,1,true,true,true,true,0,0
+Gestão de Materiais,1,0,1,true,true,false,false,1,1
+Gestão de Operações,0,2,2,false,true,false,true,0,2
+Gestão de Pessoas,3,0,3,true,true,true,true,3,3
+Gestão de Processos,5,1,6,true,true,true,true,3,4
+Gestão de Projetos,5,1,6,true,true,true,true,4,5
+Gestão de Redes Sociais,2,1,3,true,true,true,true,2,3
+Gestão de Relacionamento com Clientes,3,0,3,true,true,true,true,1,1
+Gestão de Riscos,1,4,5,true,true,true,true,1,5
+Gestão de Sala de Aula,0,0,0,false,false,false,false,0,0
+Gestão de Suprimentos,1,1,2,true,true,false,true,1,2
+Gestão de Transportes,2,0,2,true,true,false,false,2,2
+Gestão de Tráfego Pago,1,0,1,true,true,true,true,1,1
+Gestão do Tempo,2,0,2,true,true,true,true,2,2
+Gestão Estratégica de Pessoas,1,1,2,true,true,true,true,1,2
+Gestão Financeira,6,2,8,true,true,true,true,6,8
+Gestão Logística,2,1,3,true,true,false,true,2,3
+Gestão Orçamentária,3,1,4,true,true,true,true,3,4
+Gestão Pedagógica,1,0,1,true,true,true,true,1,1
+Git,2,0,2,true,true,true,true,1,1
+Gramática e Ortografia,1,0,1,true,true,true,true,1,1
+HTML e CSS,3,0,3,true,true,true,true,1,1
+Identidade Visual,2,1,3,true,true,true,true,0,1
+Informática Básica,8,0,8,true,true,true,true,8,8
+Inteligência Emocional,3,1,4,true,true,true,true,3,4
+Inventário,0,0,0,false,false,false,false,0,0
+JavaScript,2,0,2,true,true,true,true,1,1
+Legislação Trabalhista,2,1,3,true,true,true,true,1,2
+Legislação Tributária,1,2,3,true,true,false,true,1,3
+Levantamento de Requisitos,0,0,0,false,false,false,false,0,0
+Liderança,2,1,3,true,true,true,true,2,3
+Logística Básica,1,0,1,true,true,false,false,1,1
+Lógica de Programação,6,0,6,true,true,true,true,5,5
+Marketing Digital,8,3,11,true,true,true,true,5,8
+Matemática Básica,1,0,1,true,true,false,false,1,1
+Matemática Financeira,2,0,2,true,true,false,false,2,2
+Melhoria Contínua,2,1,3,true,true,true,true,1,2
+Metodologias Ágeis,2,1,3,true,true,true,true,1,2
+Modelagem de Dados,2,0,2,true,true,true,true,2,2
+Modelagem de Processos,2,0,2,true,true,true,true,1,1
+Modelagem de Sistemas,1,0,1,true,true,true,true,0,0
+Negociação,4,1,5,true,true,true,true,2,3
+Normalização de Textos,2,0,2,true,true,true,true,2,2
+Operações de Caixa,0,0,0,false,false,false,false,0,0
+Oratória,5,0,5,true,true,true,true,4,4
+Organização,3,0,3,true,true,true,true,3,3
+Organização de Documentos,3,0,3,true,true,true,true,3,3
+Pensamento Analítico,3,1,4,true,true,true,true,3,4
+Pesquisa com Usuários,4,1,5,true,true,true,true,3,4
+Pesquisa de Mercado,1,2,3,true,true,true,true,0,2
+Pesquisa de Palavras-chave,1,0,1,true,true,true,true,0,0
+Pesquisa Salarial,0,0,0,false,false,false,false,0,0
+Planejamento,3,0,3,true,true,true,true,3,3
+Planejamento Comercial,2,0,2,true,true,true,true,1,1
+Planejamento de Campanhas,3,0,3,true,true,true,true,3,3
+Planejamento de Conteúdo,2,1,3,true,true,true,true,1,2
+Planejamento de Marketing,1,2,3,true,true,true,true,0,2
+Planejamento de Rotas,0,0,0,false,false,false,false,0,0
+Planejamento Educacional,3,0,3,true,true,true,true,3,3
+Planejamento Estratégico,2,3,5,true,true,true,true,2,5
+Planejamento Financeiro,7,1,8,true,true,true,true,7,8
+Processamento de Dados,4,0,4,true,true,true,true,4,4
+Produção Audiovisual,1,0,1,true,true,true,true,1,1
+Produção de Conteúdo,3,1,4,true,true,true,true,2,3
+Produção Textual,1,1,2,true,true,true,true,1,2
+Programação Orientada a Objetos,1,0,1,true,true,true,true,1,1
+Prospecção de Clientes,1,0,1,true,true,true,true,0,0
+Prototipagem,1,1,2,true,true,true,true,1,2
+Práticas Pedagógicas,4,3,7,true,true,true,true,4,7
+Python,1,0,1,true,true,true,true,1,1
+Recrutamento e Seleção,2,1,3,true,true,true,true,1,2
+Redação Empresarial,4,0,4,true,true,true,true,4,4
+Redação Publicitária,1,0,1,true,true,true,true,0,0
+Redes de Computadores,1,0,1,true,true,false,false,1,1
+Redes Sociais,4,1,5,true,true,true,true,2,3
+Resolução de Problemas,2,1,3,true,true,true,true,2,3
+Revisão Textual,1,0,1,true,true,true,true,1,1
+Rotinas Administrativas,4,0,4,true,true,true,true,4,4
+Rotinas Comerciais,2,0,2,true,true,true,true,1,1
+Rotinas de Departamento Pessoal,2,0,2,true,true,true,true,1,1
+Rotinas de Recursos Humanos,2,2,4,true,true,false,true,2,4
+Segurança Cibernética,1,1,2,true,true,true,true,1,2
+Segurança da Informação,4,2,6,true,true,true,true,4,6
+SEO,1,0,1,true,true,true,true,0,0
+Sistemas Operacionais,2,0,2,true,true,true,true,1,1
+Storytelling,1,1,2,true,true,true,true,0,1
+Suporte Técnico,1,0,1,true,true,false,false,1,1
+Tecnologias Educacionais,2,1,3,true,true,true,true,2,3
+Testes de APIs,1,0,1,true,true,true,true,0,0
+Testes de Software,3,0,3,true,true,true,true,0,0
+Tipografia,1,0,1,true,true,true,true,0,0
+Trabalho em Equipe,3,0,3,true,true,true,true,3,3
+Tratamento de Áudio,1,0,1,true,true,true,true,0,0
+Treinamento e Desenvolvimento,1,1,2,true,true,false,true,1,2
+Técnicas de Vendas,4,1,5,true,true,true,true,2,3
+Vendas Consultivas,2,1,3,true,true,true,true,1,2
+Ética Profissional,2,3,5,true,true,true,true,2,5
