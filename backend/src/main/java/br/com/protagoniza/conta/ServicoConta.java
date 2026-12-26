@@ -21,17 +21,17 @@ class ServicoConta {
     private final RepositorioPrivacidadeConta privacidade;
     private final PasswordEncoder passwordEncoder;
     private final AuthenticationManager authenticationManager;
-    private final TokensDeAcesso tokens;
+    private final ServicoSessao sessoes;
     private final RegistroExclusoesConta registroExclusoes;
 
     ServicoConta(RepositorioContaUsuaria accounts, RepositorioPrivacidadeConta privacidade,
                    PasswordEncoder passwordEncoder, AuthenticationManager authenticationManager,
-                   TokensDeAcesso tokens, RegistroExclusoesConta registroExclusoes) {
+                   ServicoSessao sessoes, RegistroExclusoesConta registroExclusoes) {
         this.accounts = accounts;
         this.privacidade = privacidade;
         this.passwordEncoder = passwordEncoder;
         this.authenticationManager = authenticationManager;
-        this.tokens = tokens;
+        this.sessoes = sessoes;
         this.registroExclusoes = registroExclusoes;
     }
 
@@ -63,8 +63,7 @@ class ServicoConta {
         }
     }
 
-    @Transactional(readOnly = true)
-    ControladorConta.RespostaToken autenticar(ControladorConta.CredenciaisAcesso input) {
+    ServicoSessao.SessaoEmitida autenticar(ControladorConta.CredenciaisAcesso input) {
         String email = normalizarEmail(input.email());
         var credentials = UsernamePasswordAuthenticationToken.unauthenticated(email,
                 Normalizer.normalize(input.password(), Normalizer.Form.NFC));
@@ -75,8 +74,7 @@ class ServicoConta {
         }
 
         ContaUsuaria account = accounts.findByEmail(email).orElseThrow();
-        var jwt = tokens.emitir(account.id(), account.versaoSenha());
-        return new ControladorConta.RespostaToken(jwt.getTokenValue(), jwt.getExpiresAt());
+        return sessoes.emitirNovaSessao(account.id(), account.versaoSenha());
     }
 
     static String normalizarEmail(String email) {

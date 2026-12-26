@@ -51,3 +51,11 @@ management:
   health:
     mail:
       enabled: false
+protagoniza:
+  sessao:
+    cookie-seguro: ${PROTAGONIZA_SESSAO_COOKIE_SEGURO:true}
+    cookie-samesite: ${PROTAGONIZA_SESSAO_COOKIE_SAMESITE:Strict}
+    duracao-horas: ${PROTAGONIZA_SESSAO_DURACAO_HORAS:24}
+    origem-permitida: ${PROTAGONIZA_SESSAO_ORIGEM:}
+    limite-renovacoes: ${PROTAGONIZA_SESSAO_LIMITE_RENOVACOES:30}
+    janela-renovacoes-segundos: ${PROTAGONIZA_SESSAO_JANELA_RENOVACOES_SEGUNDOS:60}

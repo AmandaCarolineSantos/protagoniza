@@ -5,7 +5,7 @@ import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { HttpErrorResponse } from '@angular/common/http';
 import { finalize } from 'rxjs';
 import { Icone } from '../compartilhado/icone';
-import { Sessao } from './session';
+import { Sessao, destinoInternoSeguro } from './session';
 
 @Component({
   imports: [ReactiveFormsModule, RouterLink, Icone],
@@ -16,6 +16,12 @@ import { Sessao } from './session';
         <h1 id="auth-titulo">{{ registration ? 'Criar conta' : 'Entrar' }}</h1>
         @if (mensagemCadastro) {
           <p class="aviso" role="status">Se o e-mail estiver disponível, sua conta foi criada. Tente entrar ou recuperar sua senha.</p>
+        }
+        @if (!registration && sessaoExpirada()) {
+          <p class="aviso" role="status">Sua sessão expirou. Entre novamente para continuar de onde parou.</p>
+        }
+        @if (!registration && contaAlterada()) {
+          <p class="aviso" role="status">Outra conta foi aberta em uma aba diferente. Entre novamente para continuar com segurança.</p>
         }
         <form [formGroup]="form" (ngSubmit)="enviar()">
           @if (registration) {
@@ -108,9 +114,18 @@ export class PaginaAutenticacao {
   private readonly destruicao = inject(DestroyRef);
   private readonly session = inject(Sessao);
   private readonly router = inject(Router);
+  private readonly route = inject(ActivatedRoute);
   protected readonly mensagemCadastro = this.router.currentNavigation()?.extras.state?.['cadastroRecebido'] === true;
   private readonly forms = inject(FormBuilder).nonNullable;
-  protected readonly registration = inject(ActivatedRoute).snapshot.data['registration'] === true;
+  protected readonly registration = this.route.snapshot.data['registration'] === true;
+  private readonly destinoRetorno = destinoInternoSeguro(this.route.snapshot.queryParamMap.get('retorno'));
+  protected readonly sessaoExpirada = signal(
+    this.session.sessaoExpirada() || this.route.snapshot.queryParamMap.get('motivo') === 'expirada',
+  );
+  protected readonly contaAlterada = signal(
+    this.session.contaAlteradaEmOutraAba() ||
+      this.route.snapshot.queryParamMap.get('motivo') === 'conta-alterada',
+  );
   protected readonly pending = signal(false);
   protected readonly senhaVisivel = signal(false);
   protected readonly error = signal('');
@@ -149,7 +164,8 @@ export class PaginaAutenticacao {
           if (this.registration) {
             void this.router.navigateByUrl('/entrar', { state: { cadastroRecebido: true } });
           } else {
-            void this.router.navigateByUrl('/visao-geral');
+            this.session.limparAvisoExpiracao();
+            void this.router.navigateByUrl(this.destinoRetorno ?? '/visao-geral');
           }
         },
         error: (error: HttpErrorResponse) =>

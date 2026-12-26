@@ -6,6 +6,7 @@ import java.time.Instant;
 import java.util.Base64;
 import java.util.List;
 import java.util.Objects;
+import java.util.UUID;
 import javax.crypto.SecretKey;
 import javax.crypto.spec.SecretKeySpec;
 
@@ -55,10 +56,17 @@ public class ConfiguracaoJwt {
     }
 
     @Bean
-    JwtDecoder decodificadorJwt(SecretKey jwtKey, RepositorioContaUsuaria contas, RevogacoesToken revogacoes) {
+    JwtDecoder decodificadorJwt(
+            SecretKey jwtKey,
+            RepositorioContaUsuaria contas,
+            RevogacoesToken revogacoes,
+            RepositorioSessoes sessoes,
+            Clock relogio) {
         var decoder = NimbusJwtDecoder.withSecretKey(jwtKey).macAlgorithm(MacAlgorithm.HS256).build();
+        var validadorTempo = new JwtTimestampValidator(TOLERANCIA_RELOGIO);
+        validadorTempo.setClock(relogio);
         decoder.setJwtValidator(JwtValidators.createDefaultWithValidators(List.of(
-                new JwtTimestampValidator(TOLERANCIA_RELOGIO),
+                validadorTempo,
                 new JwtIssuerValidator(ISSUER),
                 new JwtAudienceValidator(AUDIENCE),
                 new JwtClaimValidator<Instant>(JwtClaimNames.EXP, Objects::nonNull),
@@ -66,19 +74,33 @@ public class ConfiguracaoJwt {
         )));
         return token -> {
             Jwt jwt = decoder.decode(token);
+            long contaId = Long.parseLong(jwt.getSubject());
             Object versao = jwt.getClaims().getOrDefault("pv", 0);
             if (!(versao instanceof Number numero) || numero.longValue() != numero.intValue()
-                    || !contas.existsByIdAndVersaoSenha(Long.parseLong(jwt.getSubject()), numero.intValue())
-                    || revogacoes.estaRevogado(token)) {
+                    || !contas.existsByIdAndVersaoSenha(contaId, numero.intValue())
+                    || revogacoes.estaRevogado(token)
+                    || !sessaoVinculadaAtiva(jwt, contaId, sessoes, relogio.instant())) {
                 throw new BadJwtException("Sessão encerrada");
             }
             return jwt;
         };
     }
 
+    private static boolean sessaoVinculadaAtiva(Jwt jwt, long contaId, RepositorioSessoes sessoes, Instant agora) {
+        String sid = jwt.getClaimAsString("sid");
+        if (sid == null || sid.isBlank()) {
+            return true;
+        }
+        try {
+            return sessoes.familiaAtiva(UUID.fromString(sid), contaId, agora);
+        } catch (IllegalArgumentException exception) {
+            return false;
+        }
+    }
+
     @Bean
-    TokensDeAcesso tokensDeAcesso(JwtEncoder jwtEncoder) {
-        return new TokensDeAcesso(jwtEncoder, Clock.systemUTC());
+    TokensDeAcesso tokensDeAcesso(JwtEncoder jwtEncoder, Clock relogio) {
+        return new TokensDeAcesso(jwtEncoder, relogio);
     }
 
     private static boolean ehIdConta(String subject) {

@@ -15,7 +15,7 @@ import org.springframework.security.oauth2.jwt.JwtEncoderParameters;
 
 final class TokensDeAcesso {
 
-    private static final Duration LIFETIME = Duration.ofMinutes(15);
+    static final Duration LIFETIME = Duration.ofMinutes(15);
 
     private final JwtEncoder encoder;
     private final Clock clock;
@@ -26,16 +26,26 @@ final class TokensDeAcesso {
     }
 
     Jwt emitir(long userId, int versaoSenha) {
+        return emitir(userId, versaoSenha, null, null);
+    }
+
+    Jwt emitir(long userId, int versaoSenha, UUID familiaSessao, Instant limiteAbsolutoSessao) {
         Instant now = clock.instant();
-        var claims = JwtClaimsSet.builder()
+        Instant expiracaoPadrao = now.plus(LIFETIME);
+        Instant expiracao = (limiteAbsolutoSessao != null && limiteAbsolutoSessao.isBefore(expiracaoPadrao))
+                ? limiteAbsolutoSessao
+                : expiracaoPadrao;
+        var builder = JwtClaimsSet.builder()
                 .issuer(ConfiguracaoJwt.ISSUER)
                 .audience(List.of(ConfiguracaoJwt.AUDIENCE))
                 .subject(Long.toString(userId))
                 .id(UUID.randomUUID().toString())
                 .claim("pv", versaoSenha)
                 .issuedAt(now)
-                .expiresAt(now.plus(LIFETIME))
-                .build();
-        return encoder.encode(JwtEncoderParameters.from(JwsHeader.with(MacAlgorithm.HS256).build(), claims));
+                .expiresAt(expiracao);
+        if (familiaSessao != null) {
+            builder.claim("sid", familiaSessao.toString());
+        }
+        return encoder.encode(JwtEncoderParameters.from(JwsHeader.with(MacAlgorithm.HS256).build(), builder.build()));
     }
 }

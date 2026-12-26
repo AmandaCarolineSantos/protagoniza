@@ -18,10 +18,12 @@ class ServicoRedefinicaoSenha {
     private final SecureRandom random = new SecureRandom();
     private final RepositorioRedefinicaoSenha redefinicoes;
     private final PasswordEncoder codificador;
+    private final ServicoSessao sessoes;
 
-    ServicoRedefinicaoSenha(RepositorioRedefinicaoSenha redefinicoes, PasswordEncoder codificador) {
+    ServicoRedefinicaoSenha(RepositorioRedefinicaoSenha redefinicoes, PasswordEncoder codificador, ServicoSessao sessoes) {
         this.redefinicoes = redefinicoes;
         this.codificador = codificador;
+        this.sessoes = sessoes;
     }
 
     void solicitar(String email, CorreioRedefinicaoSenha correio) {
@@ -39,7 +41,9 @@ class ServicoRedefinicaoSenha {
         String senha = ServicoConta.validarNovaSenha(novaSenha);
         long conta = redefinicoes.consumir(resumir(token))
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.BAD_REQUEST, "Link inválido ou expirado. Solicite um novo."));
-        return redefinicoes.atualizarSenha(conta, codificador.encode(senha));
+        String email = redefinicoes.atualizarSenha(conta, codificador.encode(senha));
+        sessoes.revogarTodasDaConta(conta);
+        return email;
     }
 
     private static String resumir(String token) {

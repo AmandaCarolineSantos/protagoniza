@@ -98,13 +98,21 @@ const rotasPrivadas: { rota: string; titulo: string; icone: NomeIcone }[] = [
           }
         </nav>
       </aside>
-      <main id="conteudo" #conteudo tabindex="-1" class="conteudo-privado"><router-outlet /></main>
+      <main id="conteudo" #conteudo tabindex="-1" class="conteudo-privado">
+        @if (sessao.falhaTemporariaConexao()) {
+          <p role="alert">
+            Não foi possível validar sua sessão por uma falha temporária de conexão. Tente navegar
+            novamente em instantes.
+          </p>
+        }
+        <router-outlet />
+      </main>
     </div>
   `,
 })
 export class LayoutPrivado {
   private readonly destruicao = inject(DestroyRef);
-  private readonly sessao = inject(Sessao);
+  protected readonly sessao = inject(Sessao);
   private readonly router = inject(Router);
   private readonly conteudo = viewChild.required<ElementRef<HTMLElement>>('conteudo');
   protected readonly menuAberto = signal(false);
