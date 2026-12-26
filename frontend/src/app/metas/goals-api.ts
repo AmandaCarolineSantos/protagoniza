@@ -1,5 +1,6 @@
 import { HttpClient } from '@angular/common/http';
 import { Injectable, inject } from '@angular/core';
+import { EMPTY, expand, map, reduce } from 'rxjs';
 
 export interface Meta {
   id: number;
@@ -19,6 +20,8 @@ export interface ProgressoMetas {
   percent: number;
 }
 
+const LIMITE_PAGINAS_METAS = 100;
+
 @Injectable({ providedIn: 'root' })
 export class ApiMetas {
   private readonly http = inject(HttpClient);
@@ -26,6 +29,25 @@ export class ApiMetas {
 
   listar(page: number) {
     return this.http.get<PaginaResultadosMetas>(this.url, { params: { page } });
+  }
+
+  /** Percorre todas as páginas paginadas preservando o contrato atual da API. */
+  listarTodas() {
+    const consultarPagina = (pagina: number) =>
+      this.listar(pagina).pipe(map((resposta) => ({ ...resposta, pagina })));
+
+    return consultarPagina(0).pipe(
+      expand(({ hasNext, pagina }) =>
+        hasNext && pagina + 1 < LIMITE_PAGINAS_METAS ? consultarPagina(pagina + 1) : EMPTY,
+      ),
+      reduce(
+        (acumulado, atual) => ({
+          items: [...acumulado.items, ...atual.items],
+          paginasCarregadas: acumulado.paginasCarregadas + 1,
+        }),
+        { items: [] as Meta[], paginasCarregadas: 0 },
+      ),
+    );
   }
 
   consultarProgresso() {

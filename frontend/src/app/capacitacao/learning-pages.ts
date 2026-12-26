@@ -351,8 +351,9 @@ export class PaginaCursos {
     <header class="cabecalho-pagina">
       <h1>Meu plano de desenvolvimento</h1>
       <p>
-        Acompanhe as competências necessárias para sua profissão desejada, selecione cursos para
-        estimar seu tempo de estudo e gere suas metas.
+        Acompanhe as competências necessárias para sua profissão desejada, selecione cursos apenas
+        para estimar seu tempo de estudo e gere suas metas. Acessar um curso não conclui uma meta
+        automaticamente — você registra cada conquista em Minhas metas.
       </p>
     </header>
     @if (preview(); as plan) {

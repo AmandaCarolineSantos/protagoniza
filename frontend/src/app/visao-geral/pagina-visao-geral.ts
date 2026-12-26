@@ -82,7 +82,10 @@ import { ApiPerfil, Perfil } from '../perfil/profile-api';
           @if (progresso(); as resumo) {
             <div class="cabecalho-linha">
               <label for="progresso-visao"
-                >{{ resumo.completed }} de {{ resumo.total }} metas concluídas</label
+                >{{ resumo.completed }} de {{ resumo.total }} metas concluídas ({{
+                  resumo.total - resumo.completed
+                }}
+                pendentes)</label
               >
               <strong>{{ resumo.percent }}%</strong>
             </div>

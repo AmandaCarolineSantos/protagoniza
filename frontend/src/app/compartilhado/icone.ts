@@ -19,6 +19,8 @@ const caminhos = {
   olhoFechado:
     'M3 3l18 18 M9 6c1-.3 2-.4 3-.4 6 0 10 6.4 10 6.4a17 17 0 0 1-3 3.5 M6 7.5a17 17 0 0 0-4 4.5s4 6 10 6c1.6 0 3-.4 4.4-1',
   marca: 'M6 19V8a3 3 0 0 1 3-3h4a4 4 0 0 1 0 8H6 M17 20h.01',
+  editar: 'M12 20h9 M16.5 3.5a2.12 2.12 0 0 1 3 3L7 19l-4 1 1-4Z',
+  mais: 'M12 5v14 M5 12h14',
 } as const;
 
 export type NomeIcone = keyof typeof caminhos;
