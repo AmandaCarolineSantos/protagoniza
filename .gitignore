@@ -6,6 +6,10 @@ target/
 __pycache__/
 *.pyc
 .pytest_cache/
+frontend/playwright-report/
+frontend/test-results/
+frontend/e2e/.auth/
+frontend/e2e/reports/
 
 # Backups, registros de exclusão e arquivos sensíveis
 backups/
