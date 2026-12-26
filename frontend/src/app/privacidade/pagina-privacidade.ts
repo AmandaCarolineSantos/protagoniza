@@ -19,8 +19,8 @@ import { Component } from '@angular/core';
           Protagoniza.
         </p>
         <p>
-          <strong>Canal de atendimento:</strong> e-mail exclusivo do projeto, a ser informado pela
-          participante antes da abertura do cadastro ao público.
+          <strong>Canal de atendimento:</strong>
+          <a href="mailto:protagoniza.carreiras@gmail.com">protagoniza.carreiras&#64;gmail.com</a>
         </p>
         <p>
           O cadastro aberto ao público será liberado somente após a validação das pendências
@@ -44,10 +44,19 @@ import { Component } from '@angular/core';
           progresso.
         </p>
         <p>
-          <strong>Questionário de orientação profissional:</strong> as respostas às 24 perguntas são
-          usadas apenas durante a consulta para calcular a afinidade nas 8 áreas e não são
-          armazenadas como histórico. O resultado serve apenas para explorar caminhos profissionais;
-          não constitui diagnóstico psicológico nem garantia de aptidão ou sucesso profissional.
+          <strong>Questionário de orientação profissional:</strong> as respostas às 24 perguntas, o
+          progresso do preenchimento (etapa atual e estado de revisão) e o último resultado de
+          afinidade nas 8 áreas ficam salvos na sua conta para permitir retomar o preenchimento,
+          revisar alternativas e consultar suas afinidades em novos acessos. Você pode reiniciar o
+          questionário a qualquer momento. O resultado serve apenas para explorar caminhos
+          profissionais; não constitui diagnóstico psicológico nem garantia de aptidão ou sucesso
+          profissional.
+        </p>
+        <p>
+          <strong>Registros técnicos de gerenciamento de sessão:</strong> para renovar sua sessão
+          com segurança sem interromper o preenchimento, o servidor armazena o hash criptográfico
+          (nunca o token em texto puro) dos identificadores de sessão rotativos, datas de emissão,
+          expiração e revogação, utilizando cookie <code>HttpOnly</code> restrito à plataforma.
         </p>
       </section>
 
@@ -68,7 +77,8 @@ import { Component } from '@angular/core';
           Na área de perfil, escolha <strong>Excluir minha conta</strong>, confirme a decisão e
           informe sua senha atual. A exclusão encerra imediatamente a sessão e elimina, em operação
           transacional na base ativa, sua conta, perfil, experiências, competências pessoais,
-          planos, metas, progresso, tokens de recuperação e registros de controle de acesso. O
+          respostas e resultados do questionário vocacional, planos, metas, progresso, sessões
+          ativas, tokens de recuperação e registros de controle de acesso. O
           catálogo compartilhado de áreas, profissões, competências e cursos permanece preservado.
         </p>
         <ul class="lista-simples">
@@ -103,8 +113,9 @@ import { Component } from '@angular/core';
         <h2>Atendimento às solicitações das usuárias</h2>
         <p>
           Você pode consultar, atualizar ou excluir seus dados diretamente na plataforma. Para
-          dúvidas ou solicitações adicionais sobre seus dados pessoais, utilize o canal de
-          atendimento do projeto assim que publicado neste aviso pela responsável.
+          dúvidas ou solicitações adicionais sobre seus dados pessoais, entre em contato pelo canal
+          oficial de atendimento:
+          <a href="mailto:protagoniza.carreiras@gmail.com">protagoniza.carreiras&#64;gmail.com</a>.
         </p>
       </section>
     </article>

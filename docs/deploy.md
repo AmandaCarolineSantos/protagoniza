@@ -4,9 +4,9 @@ Este documento descreve a arquitetura e os procedimentos operacionais para impla
 
 ## 1. Requisitos mínimos e recomendados da VPS
 
-- **SO:** Linux (Ubuntu 24.04 LTS ou Debian 12) com Docker Engine e Docker Compose v2.
-- **Mínimo (ambiente controlado/validação):** 1 vCPU, 2 GB de RAM e 20 GB SSD.
-- **Recomendado (produção inicial):** 2 vCPU, 4 GB de RAM e 30 GB SSD.
+- **SO e ambiente real de referência:** HostGator, Ubuntu 22.04 LTS, usuário `deploy`, diretório `/home/deploy/protagoniza`, 1 vCPU, 2 GB RAM + 2 GB swap, Docker Engine e Docker Compose v2, URL HTTPS `https://protagoniza.duckdns.org`.
+- **Padrão de comando na VPS:** `sudo docker compose -f compose.vps.yaml --env-file .env.vps <subcomando>`.
+- **Recomendado (maior margem operacional):** 2 vCPU, 4 GB de RAM e 30 GB SSD.
 - **Consumo limitado por container em `compose.vps.yaml`:**
   - `postgres` (`postgres:17-alpine`): `384 MB` RAM / `0.30` vCPU.
   - `backend` (Java 21 Spring Boot, `-XX:MaxRAMPercentage=60`): `768 MB` RAM / `0.60` vCPU.
@@ -51,6 +51,7 @@ openssl rand -base64 32
 | `PROTAGONIZA_CURRICULO_LIMITE` / `PROTAGONIZA_CURRICULO_JANELA_SEGUNDOS` | Limite de análise de PDF por conta | `5` tentativas / `60` s |
 | `PROTAGONIZA_NGINX_UPLOAD_RATE` | Limite de upload por IP no Nginx | `30r/m` (aplicado no build da imagem) |
 | `PROTAGONIZA_PRIVACIDADE_REGISTRO_EXCLUSOES` | Caminho do registro mínimo de exclusões no container `backend` | `/var/lib/protagoniza/exclusoes.jsonl` (volume `vps-privacy-ledger`) |
+| `PROTAGONIZA_SESSAO_COOKIE_SEGURO` / `PROTAGONIZA_SESSAO_COOKIE_SAMESITE` / `PROTAGONIZA_SESSAO_DURACAO_HORAS` / `PROTAGONIZA_SESSAO_ORIGEM` | Política do cookie `HttpOnly` de refresh token rotativo (`V16`) | `true` / `Strict` / `24` / vazio (ou `https://<subdominio>`); ver [correcao-sessao-e-questionario.md](correcao-sessao-e-questionario.md) |
 | `PROTAGONIZA_RECUPERACAO_ATIVA`, `PROTAGONIZA_RECUPERACAO_ORIGEM`, `PROTAGONIZA_RECUPERACAO_REMETENTE`, `SPRING_MAIL_*` | Recuperação de senha por SMTP STARTTLS | `false` até configurar provedor SMTP |
 | `PROTAGONIZA_JOOBLE_ENABLED`, `JOOBLE_API_KEY` | Integração REST Jooble | `false` / vazio (ver [integracao-jooble.md](integracao-jooble.md)) |
 
@@ -75,9 +76,11 @@ Use [scripts/operacao/gerenciar_backups.py](../scripts/operacao/gerenciar_backup
 2. **Registro mínimo e automático de exclusões (`vps-privacy-ledger`):**
    - Em produção (`compose.vps.yaml`), `POST /api/v1/account/deletion` alimenta **automaticamente** o arquivo `/var/lib/protagoniza/exclusoes.jsonl` (montado no volume separado `vps-privacy-ledger`, fora de `vps-postgres-data`) antes do commit transacional (`beforeCommit`), gravando apenas `user_id` e timestamp UTC com permissão `0600` (sem nome ou e-mail). Se a gravação falhar, a transação sofre rollback.
    - **Atenção operacional:** a escrita em disco e o commit no PostgreSQL não formam uma transação distribuída (2PC). Antes de reaplicar exclusões após uma restauração, conferir a consistência dos `user_id` registrados e manter cópia externa cifrada do `exclusoes.jsonl`.
-3. **Restauração segura (sem ressuscitar contas excluídas):**
-   - Manter a aplicação **indisponível/parada** (`docker compose -f compose.vps.yaml stop backend frontend`), restaurar o `.dump` em banco isolado ou no PostgreSQL de destino, conferir integridade e executar o SQL transacional de reaplicação antes de religar os serviços:
-     `python3 scripts/operacao/gerenciar_backups.py sql-reaplicacao --registro /var/lib/protagoniza/exclusoes.jsonl`
+3. **Restauração segura (sem ressuscitar contas excluídas — inclusive após o backup):**
+   - Manter a aplicação **indisponível/parada** (`sudo docker compose -f compose.vps.yaml --env-file .env.vps stop backend frontend`).
+   - Obter o arquivo `exclusoes.jsonl` **mais recente** diretamente do volume `vps-privacy-ledger` (e, em caso de perda da VPS, combinar com a cópia externa mais atualizada) para garantir que **todas** as exclusões ocorridas até o momento da restauração — inclusive posteriores ao `.dump` restaurado — sejam contempladas.
+   - Restaurar o `.dump` em banco isolado ou no PostgreSQL de destino, conferir integridade e executar o SQL transacional de reaplicação antes de religar os serviços:
+     `python3 scripts/operacao/gerenciar_backups.py sql-reaplicacao --registro <exclusoes_consolidado.jsonl>`
    - Somente após confirmar a reaplicação das exclusões religar `backend` e `frontend`.
 
 ## 6. Verificações de saúde, atualizações e rollback

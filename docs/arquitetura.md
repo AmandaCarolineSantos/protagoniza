@@ -2,7 +2,7 @@
 
 ## Visão geral
 
-O Protagoniza é uma aplicação web composta por frontend SPA em **Angular 21**, backend REST em **Java 21 + Spring Boot**, banco relacional **PostgreSQL 17** versionado com **Flyway** (`V1` a `V14`) e proxy reverso **Nginx** empacotados em **Docker Compose**.
+O Protagoniza é uma aplicação web composta por frontend SPA em **Angular 21**, backend REST em **Java 21 + Spring Boot**, banco relacional **PostgreSQL 17** versionado com **Flyway** (`V1` a `V16`) e proxy reverso **Nginx** empacotados em **Docker Compose**.
 
 ```mermaid
 flowchart LR
@@ -26,7 +26,7 @@ flowchart LR
   - `metas/` — metas pessoais e do plano, conclusão e percentual de progresso.
   - `privacidade/` — rota pública `/privacidade`.
   - `compartilhado/` — layouts público e privado (`LayoutPublico`, `LayoutPrivado`) e ícones SVG.
-- **Sessão:** o token JWT permanece apenas em memória no serviço `Sessao` (não é gravado em `localStorage` nem cookies) e é enviado no cabeçalho `Authorization: Bearer <token>`.
+- **Sessão:** o access token JWT (15 min) permanece apenas em memória no serviço `Sessao` (nunca em `localStorage`/`sessionStorage`) e é enviado via `Authorization: Bearer <token>`. A renovação silenciosa usa cookie `HttpOnly` (`SameSite=Strict`, `Secure` em produção, `Path=/api/v1`) com refresh token opaco rotativo e cabeçalho CSRF `X-Protagoniza-Sessao: 1`, com sincronização entre abas via `BroadcastChannel`.
 
 ## Backend Java 21 e Spring Boot (`backend/`)
 
@@ -82,4 +82,4 @@ sequenceDiagram
 
 - **Monólito modular organizado por funcionalidade:** reduz complexidade operacional para VPS enxuta (1 vCPU / ~1,2 GB alocados nos limites do Compose) mantendo fronteiras claras.
 - **PostgreSQL para revogação de JWT e limite de uploads:** evita operar Redis adicional sem comprometer persistência após reinício.
-- **Flyway versionado (`V1`–`V12`):** garante evolução rastreável de esquema e catálogo reprodutível em ambientes limpos e testes com Testcontainers.
+- **Flyway versionado (`V1`–`V16`):** garante evolução rastreável de esquema, catálogo, persistência do questionário (`V15`) e sessões de refresh (`V16`) em ambientes limpos e testes com Testcontainers. Detalhes em [correcao-sessao-e-questionario.md](correcao-sessao-e-questionario.md).

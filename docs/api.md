@@ -15,11 +15,13 @@ Respostas de erro seguem RFC 9457 (`ProblemDetail`, `spring.mvc.problemdetails.e
 | Método | Rota | Auth | Status | Finalidade e limites |
 | --- | --- | --- | --- | --- |
 | `POST` | `/api/v1/auth/register` | Pública | `202` | Cadastro com resposta genérica (evita enumeração de e-mails). Limite Nginx: `10r/m` (`429`) |
-| `POST` | `/api/v1/auth/login` | Pública | `200` / `401` | Emite JWT (`Cache-Control: no-store`). Limite Nginx: `10r/m` (`429`) |
+| `POST` | `/api/v1/auth/login` | Pública | `200` / `401` | Emite JWT de 15 min (`Cache-Control: no-store`) e cookie `HttpOnly`/`SameSite=Strict` de refresh token. Limite Nginx: `10r/m` (`429`) |
+| `POST` | `/api/v1/auth/refresh` | Cookie + CSRF | `200` / `401` / `403` / `429` | Rotaciona refresh token (expiração absoluta 24 h), detecta reuso revogando a família e emite novo JWT. Exige `X-Protagoniza-Sessao: 1`. Limite Nginx/backend: `30r/m` |
+| `POST` | `/api/v1/auth/logout` | Cookie + CSRF | `204` / `403` | Revoga a família do refresh token pelo cookie (mesmo se o JWT já expirou) e limpa o cookie |
 | `POST` | `/api/v1/auth/password-reset/request` | Pública | `202` | Solicita link temporário (30 min) quando SMTP está ativo |
-| `POST` | `/api/v1/auth/password-reset/confirm` | Pública | `204` / `400` | Redefine senha e revoga sessões anteriores (`password_version`) |
-| `POST` | `/api/v1/account/logout` | JWT | `204` | Revoga o JWT atual persistindo seu hash SHA-256 |
-| `POST` | `/api/v1/account/deletion` | JWT | `204` / `400` / `401` | Exclui conta e dados pessoais em transação após confirmação explícita e senha atual |
+| `POST` | `/api/v1/auth/password-reset/confirm` | Pública | `204` / `400` | Redefine senha, incrementa `password_version` e revoga todas as sessões de refresh da conta |
+| `POST` | `/api/v1/account/logout` | JWT + Cookie | `204` | Revoga o JWT atual (hash SHA-256), revoga a família do refresh token e limpa o cookie |
+| `POST` | `/api/v1/account/deletion` | JWT | `204` / `400` / `403` | Exclui conta e dados pessoais (incluindo respostas vocacionais e sessões) em transação após confirmação explícita e senha atual |
 
 Exemplo — `POST /api/v1/auth/register` (requisição e resposta `202`):
 ```json
@@ -57,7 +59,11 @@ Exemplo — `POST /api/v1/account/deletion` (requisição):
 | Método | Rota | Auth | Status | Finalidade |
 | --- | --- | --- | --- | --- |
 | `GET` | `/api/v1/orientacao/questionario` | JWT | `200` / `409` | Retorna as 24 perguntas ativas com 4 alternativas cada (sem expor pesos) |
-| `POST` | `/api/v1/orientacao/afinidades` | JWT | `200` / `400` / `409` | Recebe 24 pares `{ perguntaId, alternativaId }` e retorna as 8 áreas com `pontos` brutos e `indice` normalizado (`0..100`) |
+| `GET` | `/api/v1/orientacao/progresso` | JWT | `200` | Recupera estado (`NOT_STARTED`, `IN_PROGRESS`, `COMPLETED`), etapa atual, revisão pendente, respostas salvas e último resultado concluído |
+| `PUT` | `/api/v1/orientacao/respostas/{perguntaId}` | JWT | `200` / `400` / `409` | Salva ou atualiza uma alternativa da pergunta ativa (`{ alternativaId, etapaAtual? }`), de forma idempotente |
+| `PUT` | `/api/v1/orientacao/progresso/etapa` | JWT | `204` / `400` | Registra a última etapa acessada (`0..23`) |
+| `POST` | `/api/v1/orientacao/afinidades` | JWT | `200` / `400` / `409` | Calcula e persiste transacionalmente as 8 áreas com `pontos` brutos e `indice` normalizado (`0..100`), usando as 24 respostas enviadas no corpo ou já persistidas no banco |
+| `POST` | `/api/v1/orientacao/reiniciar` | JWT | `204` / `400` | Reinicia respostas e resultado mediante confirmação explícita (`{ "confirmado": true }`) |
 
 Exemplo de resposta — `POST /api/v1/orientacao/afinidades`:
 ```json

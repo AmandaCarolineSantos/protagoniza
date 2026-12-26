@@ -17,13 +17,13 @@ Muitas mulheres enfrentam barreiras de informação e planejamento ao iniciar a 
 
 ## Principais funcionalidades
 
-- **Orientação profissional (24 perguntas × 4 alternativas):** calcula a afinidade nas 8 áreas profissionais no backend com normalização `0 a 100` e desempate determinístico (sem caráter de diagnóstico psicológico), permitindo explorar as 10 profissões de cada área.
+- **Orientação profissional (24 perguntas × 4 alternativas):** salva automaticamente cada resposta e a etapa atual no PostgreSQL, retoma o preenchimento entre acessos, persiste o último resultado normalizado (`0 a 100`) nas 8 áreas com desempate determinístico (sem caráter de diagnóstico psicológico), permite revisar respostas com aviso de recálculo e reiniciar mediante confirmação explícita.
 - **Análise de currículo PDF:** extrai texto localmente (até 2 MiB e 10 páginas), sugere competências do catálogo sem armazenar permanentemente o PDF original e salva apenas o que a usuária confirmar.
 - **Plano de desenvolvimento personalizado (para todas as 80 profissões):** compara as 5 competências exigidas pela profissão desejada com as competências confirmadas pela usuária, lista cursos gratuitos associados, estima o tempo de estudo (sem duplicar cursos repetidos e sem contabilizar carga desconhecida como zero) e gera metas de forma idempotente — inclusive para competências sem cursos cadastrados.
 - **Catálogo de cursos gratuitos:** filtra por competência, diferencia acesso gratuito de situação do certificado (`GRATUITO`, `PAGO`, `NAO_OFERECE`, `NAO_INFORMADO`) e exibe prazos de inscrição quando aplicável.
 - **Metas e visão geral:** criação de metas pessoais, conclusão de metas do plano, barra de progresso consolidada e isolamento completo por usuária.
 - **Oportunidades profissionais:** links públicos seguros (HTTPS) para Indeed, LinkedIn e Jooble, além de integração REST opcional com a API da Jooble (desativada por padrão até configuração de chave própria).
-- **Segurança e privacidade:** cadastro com resposta genérica (`202`), logout com revogação persistente de JWT no PostgreSQL, limite de envios de currículo (`429`), exclusão transacional da própria conta (preservando o catálogo compartilhado) e página pública `/privacidade`.
+- **Segurança e privacidade:** cadastro com resposta genérica (`202`), JWT de 15 minutos em memória com renovação segura via refresh token rotativo em cookie `HttpOnly`/`SameSite=Strict` (expiração absoluta configurável de 24 h e detecção de reuso), logout com revogação persistente no PostgreSQL, limite de envios de currículo e renovações (`429`), exclusão transacional da própria conta (preservando o catálogo compartilhado) e página pública `/privacidade`.
 
 ---
 
@@ -60,13 +60,13 @@ Muitas mulheres enfrentam barreiras de informação e planejamento ao iniciar a 
 ## Stack tecnológica e arquitetura
 
 - **Frontend:** Angular 21 (standalone components, signals, lazy routes), TypeScript, Vitest, Nginx não privilegiado.
-- **Backend:** Java 21, Spring Boot, Spring MVC, Spring Security (JWT + PBKDF2-HMAC-SHA256), Spring Data JPA + `JdbcClient`, Apache PDFBox, Flyway (`V1`–`V14`).
+- **Backend:** Java 21, Spring Boot, Spring MVC, Spring Security (JWT + PBKDF2-HMAC-SHA256), Spring Data JPA + `JdbcClient`, Apache PDFBox, Flyway (`V1`–`V16`).
 - **Banco e infraestrutura:** PostgreSQL 17, Docker e Docker Compose, Testcontainers, scripts operacionais e de importação em Python 3 (stdlib).
 
 Documentação detalhada:
 - [Arquitetura](docs/arquitetura.md) · [Modelo de dados](docs/modelo-dados.md) · [API REST](docs/api.md)
 - [Jornadas profissionais](docs/jornadas.md) · [Normalização das afinidades](docs/normalizacao-afinidades.md) · [Importação do catálogo](docs/importacao-catalogo.md)
-- [Estratégia de testes](docs/testes.md) · [Segurança e privacidade](docs/seguranca-e-privacidade.md) · [Integração Jooble](docs/integracao-jooble.md) · [Manual de produção (VPS)](docs/deploy.md)
+- [Estratégia de testes](docs/testes.md) · [Segurança e privacidade](docs/seguranca-e-privacidade.md) · [Correção de sessão e questionário](docs/correcao-sessao-e-questionario.md) · [Integração Jooble](docs/integracao-jooble.md) · [Manual de produção (VPS)](docs/deploy.md)
 
 ---
 
@@ -124,5 +124,5 @@ py -3 -B -m scripts.testes.validar_composicao
 
 ## Limitações conhecidas e melhorias futuras
 
-- **Limitações atuais:** 19 das 165 competências ainda não possuem curso gratuito associado (suas metas continuam sendo geradas normalmente); 28 ofertas do IFRS vencem em `31/12/2026` (mantendo 129/165 competências cobertas após essa data); `sinonimos.csv` está vazio; a sessão JWT permanece apenas em memória no navegador; a integração REST da Jooble permanece desativada até a obtenção da chave; o aviso em `/privacidade` aguarda definição do e-mail exclusivo do projeto e revisão final antes da abertura ao público.
+- **Limitações atuais:** 19 das 165 competências ainda não possuem curso gratuito associado (suas metas continuam sendo geradas normalmente); 28 ofertas do IFRS vencem em `31/12/2026` (mantendo 129/165 competências cobertas após essa data); `sinonimos.csv` está vazio; o access token JWT de 15 minutos permanece apenas em memória com renovação automática via refresh token rotativo (duração máxima aprovada de 24 horas); a integração REST da Jooble permanece desativada até a obtenção da chave; o aviso em `/privacidade` já conta com o canal oficial `protagoniza.carreiras@gmail.com` e aguarda aprovação final antes da abertura irrestrita ao público.
 - **Melhorias futuras:** atualização periódica das ofertas de cursos com novas turmas (ex.: IFRS 2027A), ampliação da cobertura das 19 competências sem curso, cadastro de sinônimos para análise de currículo, ativação controlada da API Jooble e implantação em VPS com borda HTTPS e rotina automatizada de backup externo.
