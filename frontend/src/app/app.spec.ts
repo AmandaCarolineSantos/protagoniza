@@ -580,6 +580,12 @@ describe('Rotas e sessão', () => {
     }
     carregarMetas();
 
+    const botaoNova = [...(pagina.nativeElement as HTMLElement).querySelectorAll('button')].find(
+      (botao) => botao.textContent?.includes('Nova meta'),
+    )!;
+    botaoNova.click();
+    pagina.detectChanges();
+
     const campo = pagina.nativeElement.querySelector('#goal-title') as HTMLInputElement;
     campo.value = 'Estudar para uma entrevista';
     campo.dispatchEvent(new Event('input'));
@@ -596,7 +602,7 @@ describe('Rotas e sessão', () => {
       developmentPlanId: null,
     });
     carregarMetas();
-    expect(pagina.nativeElement.textContent).toContain('Meta salva.');
+    expect(pagina.nativeElement.textContent).toContain('Meta salva com sucesso.');
   });
 
   it('cancela a consulta de profissões ao trocar de área e usa só a seleção mais recente', () => {

@@ -11,6 +11,7 @@ const fluxosCriticos = [
   /autenticacao\.spec\.ts/,
   /orientacao\.spec\.ts/,
   /sessao\.spec\.ts/,
+  /metas\.spec\.ts/,
   /responsividade\.spec\.ts/,
   /jornadas\.spec\.ts/,
 ];
@@ -68,7 +69,13 @@ export default defineConfig({
     },
     {
       name: 'android-emulado',
-      testMatch: [/navegacao\.spec\.ts/, /orientacao\.spec\.ts/, /responsividade\.spec\.ts/, /cursos\.spec\.ts/],
+      testMatch: [
+        /navegacao\.spec\.ts/,
+        /orientacao\.spec\.ts/,
+        /responsividade\.spec\.ts/,
+        /cursos\.spec\.ts/,
+        /metas\.spec\.ts/,
+      ],
       use: {
         ...devices['Pixel 7'],
         viewport: { width: 360, height: 800 },
@@ -76,7 +83,13 @@ export default defineConfig({
     },
     {
       name: 'iphone-emulado',
-      testMatch: [/navegacao\.spec\.ts/, /orientacao\.spec\.ts/, /responsividade\.spec\.ts/, /cursos\.spec\.ts/],
+      testMatch: [
+        /navegacao\.spec\.ts/,
+        /orientacao\.spec\.ts/,
+        /responsividade\.spec\.ts/,
+        /cursos\.spec\.ts/,
+        /metas\.spec\.ts/,
+      ],
       use: {
         ...devices['iPhone 14'],
         viewport: { width: 390, height: 844 },

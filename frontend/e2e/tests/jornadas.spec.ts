@@ -46,10 +46,12 @@ test.describe('Jornadas completas de ponta a ponta (5 perfis)', () => {
     await page.getByRole('button', { name: 'Criar metas das competências a desenvolver' }).click();
     await expect(page.getByText('Pendente').first()).toBeVisible();
 
-    // Metas -> concluir 1 meta
+    // Metas -> concluir 1 meta (com confirmação)
     await page.goto('/metas');
-    await page.getByRole('button', { name: /^Concluir / }).first().click();
-    await expect(page.getByText(/1 de 5 metas concluídas \(20%\)/)).toBeVisible();
+    await page.getByRole('button', { name: /Marcar como concluída/ }).first().click();
+    await page.getByRole('button', { name: 'Confirmar conclusão' }).click();
+    await expect(page.locator('.progresso-percentual')).toHaveText('20%');
+    await expect(page.getByText(/Você concluiu 1 de 5 metas/i)).toBeVisible();
 
     // Cursos -> catálogo carregado
     await page.goto('/cursos');
@@ -127,10 +129,13 @@ test.describe('Jornadas completas de ponta a ponta (5 perfis)', () => {
     await expect(page.getByText('Pendente').first()).toBeVisible();
 
     await page.goto('/metas');
-    await page.getByLabel('Título da nova meta').fill('Montar portfólio de transição');
-    await page.getByRole('button', { name: 'Adicionar meta' }).click();
+    await page.getByRole('button', { name: /Nova meta/i }).click();
+    await page.getByLabel('Título da meta').fill('Montar portfólio de transição');
+    await page.getByRole('button', { name: 'Salvar meta' }).click();
     await expect(
-      page.locator('.lista-metas strong', { hasText: 'Montar portfólio de transição' }),
+      page.locator('[aria-label="Lista de metas pessoais"] .card-meta-titulo', {
+        hasText: 'Montar portfólio de transição',
+      }),
     ).toBeVisible();
   });
 

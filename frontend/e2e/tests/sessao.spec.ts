@@ -87,7 +87,7 @@ test.describe('Gerenciamento de sessão e renovação segura (V16)', () => {
     void errosPagina;
 
     await page.goto('/metas');
-    await expect(page.getByRole('heading', { name: 'Minhas metas' })).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'Minhas metas', exact: true })).toBeVisible();
 
     // Simula 503 no endpoint de oportunidades (não pode deslogar).
     await page.route('**/api/v1/opportunities*', (route) =>

@@ -70,6 +70,6 @@ test.describe('Cadastro e autenticação', () => {
     await page.getByLabel('Senha', { exact: true }).fill(conta.senha);
     await page.getByRole('button', { name: 'Entrar' }).click();
     await expect(page).toHaveURL('/metas');
-    await expect(page.getByRole('heading', { name: 'Minhas metas' })).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'Minhas metas', exact: true })).toBeVisible();
   });
 });
