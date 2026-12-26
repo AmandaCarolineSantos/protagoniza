@@ -22,28 +22,26 @@ A auditoria End-to-End com Playwright identificou **1 bug real (`BUG-E2E-001`, s
 
 ## 2. Quantitativos Consolidados Pós-Correção
 
-### 2.1. Suíte Playwright E2E (56 casos únicos / 138 execuções em 5 projetos)
+### 2.1. Suíte Playwright E2E (59 casos únicos / 161 execuções em 5 projetos — Pós-Refinamento de Metas)
 
 | Projeto Playwright | Motor / Viewport | Rodada Oficial 1 | Rodada Oficial 2 | Soma de durações (R1) |
 | --- | --- | --- | --- | ---: |
-| `chromium-desktop` | Chromium (`1280×800`) | **56 / 56** (0 falhas, 0 flaky) | **56 / 56** (0 falhas, 0 flaky) | 723,6 s |
-| `firefox-desktop` | Firefox (`1280×800`) | **25 / 25** (0 falhas, 0 flaky) | **25 / 25** (0 falhas, 0 flaky) | 408,6 s |
-| `webkit-desktop` | WebKit (`1280×800`) | **25 / 25** (0 falhas, 0 flaky) | **25 / 25** (0 falhas, 0 flaky) | 365,1 s |
-| `android-emulado` | Chromium (`360×800`, touch) | **16 / 16** (0 falhas, 0 flaky) | **16 / 16** (0 falhas, 0 flaky) | 198,2 s |
-| `iphone-emulado` | WebKit (`390×844`, touch) | **16 / 16** (0 falhas, 0 flaky) | **15 / 16*** (1 timeout de 45s -> `34,0s` após `test.slow()`) | 237,3 s |
-| **Total** | **5 projetos** | **138 / 138 passaram (16m25s)** | **137 / 138 + 1/1 revalidado (15m26s)** | **1932,8 s** |
+| `chromium-desktop` | Chromium (`1280×800`) | **59 / 59** (0 falhas, 0 flaky) | **59 / 59** (0 falhas, 0 flaky) | 652,3 s |
+| `firefox-desktop` | Firefox (`1280×800`) | **30 / 30** (0 falhas, 0 flaky) | **30 / 30** (0 falhas, 0 flaky) | 429,7 s |
+| `webkit-desktop` | WebKit (`1280×800`) | **30 / 30** (0 falhas, 0 flaky) | **30 / 30** (0 falhas, 0 flaky) | 415,8 s |
+| `android-emulado` | Chromium (`360×800`, touch) | **21 / 21** (0 falhas, 0 flaky) | **21 / 21** (0 falhas, 0 flaky) | 197,5 s |
+| `iphone-emulado` | WebKit (`390×844`, touch) | **21 / 21** (0 falhas, 0 flaky) | **21 / 21** (0 falhas, 0 flaky) | 259,2 s |
+| **Total** | **5 projetos** | **161 / 161 passaram (16m35s)** | **161 / 161 passaram (15m34s)** | **1954,5 s** |
 
-> \* **Nota de transparência sobre estabilidade:** Na Rodada 2, o teste longo `orientacao.spec.ts:86` (que responde 24 perguntas, executa logout/login/F5, revisa e avança mais 24 perguntas = ~55 interações em WebKit emulado) levou `46,7s` contra o limite padrão de `45s` (na Rodada 1 havia levado `42,1s`). Adicionou-se `test.slow()` exclusivamente nesse caso específico em `frontend/e2e/tests/orientacao.spec.ts`, e sua reexecução em `iphone-emulado` passou com folga em `34,0s`. Todos os demais **137/138** (incluindo 100% dos cenários de sessão e `BUG-E2E-001` nos 3 navegadores desktop) passaram em ambas as rodadas sem falhas nem flakiness.
+### 2.2. Suítes Existentes Reexecutadas Pós-Refinamento (Zero Regressões)
 
-### 2.2. Suítes Existentes Reexecutadas Pós-Correção (Zero Regressões)
-
-| Suíte | Comando executado | Resultado | Duração |
-| --- | --- | --- | ---: |
-| Backend (Java 21 + Testcontainers PostgreSQL 17 + Flyway V1–V16 + Rollback V15/V16) | `mvnw clean verify` | **94 / 94 passaram** | 2m59s |
-| Frontend unitário (Vitest / Angular 21) | `npm test -- --watch=false` | **46 / 46 passaram** (+4 regressão `BUG-E2E-001`) | 6,9 s |
-| Build de produção Angular | `npm run build` | **Sucesso** (288,13 kB inicial) | 4,9 s |
-| Scripts Python (importador + backups/exclusões) | `py -3 -B -m unittest discover -s scripts/testes -v` | **12 / 12 passaram** | 1,0 s |
-| Composição Docker de produção (`nginx.conf` real `10r/m` + backup/restore + reinício) | `py -3 -B -m scripts.testes.validar_composicao` | **Aprovado** | 4m07s |
+| Suíte | Comando executado | Resultado |
+| --- | --- | --- |
+| Backend (Java 21 + Testcontainers PostgreSQL 17 + Flyway V1–V16 + Rollback V15/V16) | `mvnw clean verify` | **94 / 94 passaram** |
+| Frontend unitário (Vitest / Angular 21) | `npm test -- --watch=false` | **50 / 50 passaram** (+4 `goals-page.spec.ts`) |
+| Build de produção Angular | `npm run build` | **Sucesso** (288,43 kB inicial) |
+| Scripts Python (importador + backups/exclusões) | `py -3 -B -m unittest discover -s scripts/testes -v` | **12 / 12 passaram** |
+| Composição Docker de produção (`nginx.conf` real `10r/m` + backup/restore + reinício) | `py -3 -B -m scripts.testes.validar_composicao` | **Aprovado** |
 
 ---
 

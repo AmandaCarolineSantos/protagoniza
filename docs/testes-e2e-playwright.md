@@ -67,11 +67,11 @@ Configurados em `frontend/playwright.config.ts`:
 
 | Projeto Playwright | Motor / Emulação | Escopo |
 | --- | --- | --- |
-| `chromium-desktop` | Chromium (`1280×800`) | Suíte completa (todos os 18 arquivos, 56 casos únicos) |
-| `firefox-desktop` | Firefox (`1280×800`) | Fluxos críticos (navegação, auth, sessão, orientação, jornadas, privacidade — 25 casos) |
-| `webkit-desktop` | WebKit (`1280×800`) | Fluxos críticos (navegação, auth, sessão, orientação, jornadas, privacidade — 25 casos) |
-| `android-emulado` | Chromium emulado `360×800`, `hasTouch: true` | Fluxos críticos mobile (navegação, auth, orientação, cursos, jornadas — 16 casos) |
-| `iphone-emulado` | WebKit emulado `390×844`, `hasTouch: true` | Fluxos críticos mobile (navegação, auth, orientação, cursos, jornadas — 16 casos) |
+| `chromium-desktop` | Chromium (`1280×800`) | Suíte completa (todos os 18 arquivos, 59 casos únicos) |
+| `firefox-desktop` | Firefox (`1280×800`) | Fluxos críticos (navegação, auth, sessão, orientação, metas, jornadas, responsividade — 30 casos) |
+| `webkit-desktop` | WebKit (`1280×800`) | Fluxos críticos (navegação, auth, sessão, orientação, metas, jornadas, responsividade — 30 casos) |
+| `android-emulado` | Chromium emulado `360×800`, `hasTouch: true` | Fluxos críticos mobile (navegação, orientação, metas, cursos, responsividade — 21 casos) |
+| `iphone-emulado` | WebKit emulado `390×844`, `hasTouch: true` | Fluxos críticos mobile (navegação, orientação, metas, cursos, responsividade — 21 casos) |
 
 > **Transparência metodológica:** `webkit-desktop` e `iphone-emulado` utilizam o motor WebKit do Playwright em Windows e emulação de viewport/toque — não substituem testes em Safari real no macOS/iOS nem em aparelhos físicos.
 
@@ -88,10 +88,10 @@ py -3 -B scripts/testes/ambiente_e2e.py up
 2. Executar a suíte Playwright (a partir de `frontend/`):
 
 ```powershell
-# Todos os 5 projetos (138 execuções)
+# Todos os 5 projetos (161 execuções)
 npm run e2e
 
-# Apenas Chromium desktop (56 casos únicos)
+# Apenas Chromium desktop (59 casos únicos)
 npm run e2e:chromium
 
 # Abrir relatório HTML local após execução
