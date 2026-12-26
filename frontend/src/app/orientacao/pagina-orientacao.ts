@@ -12,9 +12,11 @@ import {
 } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { RouterLink } from '@angular/router';
-import { finalize } from 'rxjs';
+import { finalize, forkJoin } from 'rxjs';
 import { ApiHistoricoProfissional, ItemCatalogo } from '../perfil/history-api';
 import { Afinidade, ApiOrientacao, Pergunta } from './api-orientacao';
+
+type EstadoSalvamento = 'ocioso' | 'salvando' | 'salvo' | 'erro';
 
 @Component({
   imports: [RouterLink],
@@ -156,6 +158,8 @@ import { Afinidade, ApiOrientacao, Pergunta } from './api-orientacao';
       color: var(--roxo);
       font-weight: 600;
       font-size: 0.85rem;
+      white-space: nowrap;
+      flex-shrink: 0;
     }
     .aviso-resultado {
       font-size: 0.9rem;
@@ -167,6 +171,30 @@ import { Afinidade, ApiOrientacao, Pergunta } from './api-orientacao';
       gap: 0.5rem;
       flex-wrap: wrap;
       margin-bottom: 0.4rem;
+    }
+    .estado-salvamento {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 0.75rem;
+      flex-wrap: wrap;
+      font-size: 0.88rem;
+      margin-top: 0.35rem;
+    }
+    .estado-salvamento.salvo {
+      color: var(--verde-texto);
+    }
+    .estado-salvamento.erro {
+      color: var(--erro);
+    }
+    .confirmacao-reinicio {
+      margin-top: var(--esp-3);
+      padding: var(--esp-3);
+      border: 1px solid var(--borda);
+      border-radius: var(--raio-p);
+      background: var(--fundo);
+      display: grid;
+      gap: var(--esp-2);
     }
     progress {
       width: 100%;
@@ -192,7 +220,13 @@ import { Afinidade, ApiOrientacao, Pergunta } from './api-orientacao';
             <h2>O questionário ainda está sendo preparado.</h2>
             <a class="link-acao" routerLink="/perfil">Escolher uma profissão no perfil</a>
           </section>
-        } @else if (!afinidades()) {
+        } @else if (!exibindoResultado()) {
+          @if (revisaoPendente() && ultimoResultadoSalvo()) {
+            <div class="aviso" role="status">
+              Você alterou respostas após o último cálculo. Conclua o questionário para atualizar o
+              resultado das afinidades.
+            </div>
+          }
           @if (perguntaAtual(); as pergunta) {
             <form class="painel" (submit)="$event.preventDefault(); avancar()">
               <div>
@@ -209,8 +243,20 @@ import { Afinidade, ApiOrientacao, Pergunta } from './api-orientacao';
                   [value]="respostas().size"
                   [max]="questionario.length"
                 ></progress>
+                @if (estadoSalvamento() === 'salvando') {
+                  <p class="estado-salvamento texto-suave" role="status">Salvando progresso...</p>
+                } @else if (estadoSalvamento() === 'salvo') {
+                  <p class="estado-salvamento salvo" role="status">Progresso salvo</p>
+                } @else if (estadoSalvamento() === 'erro') {
+                  <div class="estado-salvamento erro" role="alert">
+                    <span>Não foi possível salvar. Tente novamente.</span>
+                    <button class="secundario" type="button" (click)="tentarSalvarPendentes()">
+                      Tentar novamente
+                    </button>
+                  </div>
+                }
               </div>
-              <fieldset [disabled]="calculando()">
+              <fieldset [disabled]="calculando() || reiniciando()">
                 <legend #enunciado tabindex="-1">{{ pergunta.texto }}</legend>
                 @for (alternativa of pergunta.alternativas; track alternativa.id) {
                   <label class="check alternativa">
@@ -233,14 +279,31 @@ import { Afinidade, ApiOrientacao, Pergunta } from './api-orientacao';
                     class="secundario"
                     type="button"
                     (click)="mudarEtapa(-1)"
-                    [disabled]="calculando()"
+                    [disabled]="calculando() || reiniciando()"
                   >
                     Anterior
                   </button>
                 }
-                <button type="submit" [disabled]="calculando() || !respostas().has(pergunta.id)">
+                @if (ultimoResultadoSalvo()) {
+                  <button
+                    class="secundario"
+                    type="button"
+                    (click)="voltarAoResultadoSalvo()"
+                    [disabled]="calculando() || reiniciando()"
+                  >
+                    Ver último resultado salvo
+                  </button>
+                }
+                <button
+                  type="submit"
+                  [disabled]="calculando() || reiniciando() || !respostas().has(pergunta.id)"
+                >
                   {{
-                    etapa() + 1 === questionario.length ? 'Calcular afinidades' : 'Próxima pergunta'
+                    etapa() + 1 === questionario.length
+                      ? ultimoResultadoSalvo()
+                        ? 'Recalcular afinidades'
+                        : 'Calcular afinidades'
+                      : 'Próxima pergunta'
                   }}
                 </button>
               </div>
@@ -256,10 +319,16 @@ import { Afinidade, ApiOrientacao, Pergunta } from './api-orientacao';
       @if (erro()) {
         <p role="alert">{{ erro() }}</p>
       }
-      @if (afinidades(); as resultados) {
+      @if (exibindoResultado() && ultimoResultadoSalvo(); as resultados) {
         <section class="painel">
           <h2 #tituloResultado tabindex="-1">Suas afinidades profissionais</h2>
           <p class="texto-suave">{{ respostas().size }} perguntas respondidas</p>
+          @if (revisaoPendente()) {
+            <p class="aviso" role="status">
+              Há respostas alteradas em revisão. Revise e conclua o questionário para recalcular as
+              afinidades.
+            </p>
+          }
           <ol class="lista-afinidades">
             @for (area of resultados; track area.areaId) {
               <li>
@@ -274,7 +343,10 @@ import { Afinidade, ApiOrientacao, Pergunta } from './api-orientacao';
                   >
                     {{ area.nome }}
                   </button>
-                  <strong>{{ area.indice }}/100 <span class="texto-suave">({{ area.pontos }} pontos)</span></strong>
+                  <strong
+                    >{{ area.indice }}/100
+                    <span class="texto-suave">({{ area.pontos }} pontos)</span></strong
+                  >
                 </div>
                 <div class="trilha-afinidade" aria-hidden="true">
                   <span
@@ -309,7 +381,42 @@ import { Afinidade, ApiOrientacao, Pergunta } from './api-orientacao';
             de pontos possíveis em cada uma. Serve apenas para explorar caminhos profissionais; não é
             probabilidade de sucesso nem diagnóstico psicológico.
           </p>
-          <button class="secundario" type="button" (click)="revisar()">Revisar respostas</button>
+          <div class="acoes">
+            <button
+              class="secundario"
+              type="button"
+              (click)="revisar()"
+              [disabled]="reiniciando()"
+            >
+              Revisar respostas
+            </button>
+            <button
+              class="secundario"
+              type="button"
+              (click)="solicitarReinicio()"
+              [disabled]="reiniciando()"
+            >
+              Refazer questionário
+            </button>
+          </div>
+          @if (confirmandoReinicio()) {
+            <div class="confirmacao-reinicio" role="region" aria-label="Confirmação para reiniciar">
+              <p>Deseja iniciar um novo questionário? Suas respostas atuais serão substituídas.</p>
+              <div class="acoes">
+                <button
+                  class="secundario"
+                  type="button"
+                  (click)="cancelarReinicio()"
+                  [disabled]="reiniciando()"
+                >
+                  Cancelar
+                </button>
+                <button type="button" (click)="confirmarReinicio()" [disabled]="reiniciando()">
+                  {{ reiniciando() ? 'Reiniciando…' : 'Confirmar reinício' }}
+                </button>
+              </div>
+            </div>
+          }
         </section>
       }
       @if (areaAtual(); as area) {
@@ -357,14 +464,35 @@ export class PaginaOrientacao {
   private readonly enunciado = viewChild<ElementRef<HTMLElement>>('enunciado');
   private readonly tituloResultado = viewChild<ElementRef<HTMLElement>>('tituloResultado');
   private readonly tituloProfissoes = viewChild<ElementRef<HTMLElement>>('tituloProfissoes');
+
   private pagina = 0;
+  private geracaoOperacao = 0;
+  private salvandoFila = false;
+  private readonly versoesPorPergunta = new Map<number, number>();
+  private readonly filaPendentes = new Map<
+    number,
+    { alternativaId: number; etapaAtual: number }
+  >();
+  private readonly falhasSalvamento = new Map<
+    number,
+    { alternativaId: number; etapaAtual: number }
+  >();
+
   protected readonly perguntas = signal<Pergunta[] | null>(null);
   protected readonly etapa = signal(0);
   protected readonly perguntaAtual = computed(() => this.perguntas()?.[this.etapa()]);
   protected readonly respostas = signal(new Map<number, number>());
-  protected readonly afinidades = signal<Afinidade[] | null>(null);
+  protected readonly ultimoResultadoSalvo = signal<Afinidade[] | null>(null);
+  protected readonly emRevisao = signal(false);
+  protected readonly revisaoPendente = signal(false);
+  protected readonly exibindoResultado = computed(
+    () => !this.emRevisao() && this.ultimoResultadoSalvo() !== null,
+  );
+  protected readonly estadoSalvamento = signal<EstadoSalvamento>('ocioso');
+  protected readonly confirmandoReinicio = signal(false);
+  protected readonly reiniciando = signal(false);
   protected readonly lideres = computed(() => {
-    const areas = this.afinidades() ?? [];
+    const areas = this.ultimoResultadoSalvo() ?? [];
     return areas.filter((area) => area.indice === areas[0]?.indice).map((area) => area.nome);
   });
   protected readonly areaAtual = signal<Afinidade | null>(null);
@@ -376,11 +504,41 @@ export class PaginaOrientacao {
   protected readonly erroProfissoes = signal('');
 
   constructor() {
-    this.api
-      .consultarQuestionario()
+    forkJoin({
+      questionario: this.api.consultarQuestionario(),
+      progresso: this.api.consultarProgresso(),
+    })
       .pipe(takeUntilDestroyed(this.destruicao))
       .subscribe({
-        next: ({ perguntas }) => this.perguntas.set(perguntas),
+        next: ({ questionario, progresso }) => {
+          const perguntas = questionario.perguntas;
+          this.perguntas.set(perguntas);
+          const mapa = new Map<number, number>();
+          this.versoesPorPergunta.clear();
+          for (const item of progresso.respostas) {
+            mapa.set(item.perguntaId, item.alternativaId);
+            this.versoesPorPergunta.set(item.perguntaId, item.versao ?? 0);
+          }
+          this.respostas.set(mapa);
+          this.revisaoPendente.set(progresso.revisaoPendente);
+          if (progresso.estado === 'COMPLETED' && progresso.resultado.length > 0) {
+            this.ultimoResultadoSalvo.set(progresso.resultado);
+            this.emRevisao.set(false);
+          } else {
+            this.ultimoResultadoSalvo.set(null);
+            this.emRevisao.set(false);
+            if (perguntas.length > 0) {
+              const primeiraPendente = perguntas.findIndex((p) => !mapa.has(p.id));
+              const etapaRestaurada =
+                progresso.etapaAtual >= 0 && progresso.etapaAtual < perguntas.length
+                  ? progresso.etapaAtual
+                  : primeiraPendente >= 0
+                    ? primeiraPendente
+                    : 0;
+              this.etapa.set(etapaRestaurada);
+            }
+          }
+        },
         error: (error: HttpErrorResponse) =>
           this.erro.set(error.error?.detail ?? 'Não foi possível carregar o questionário.'),
       });
@@ -388,19 +546,178 @@ export class PaginaOrientacao {
 
   protected responder(perguntaId: number, alternativaId: number): void {
     this.respostas.update((anterior) => new Map(anterior).set(perguntaId, alternativaId));
-    this.afinidades.set(null);
     this.areaAtual.set(null);
+    this.erro.set('');
+    this.falhasSalvamento.delete(perguntaId);
+    this.filaPendentes.set(perguntaId, { alternativaId, etapaAtual: this.etapa() });
+    this.processarFilaSalvamento();
+  }
+
+  protected tentarSalvarPendentes(): void {
+    if (this.falhasSalvamento.size === 0 && this.filaPendentes.size === 0) return;
+    // Sincroniza versões atuais do servidor antes de reenviar pendentes (ex.: após conflito 409 entre abas).
+    this.estadoSalvamento.set('salvando');
+    this.api
+      .consultarProgresso()
+      .pipe(takeUntilDestroyed(this.destruicao))
+      .subscribe({
+        next: (progresso) => {
+          this.versoesPorPergunta.clear();
+          for (const item of progresso.respostas) {
+            this.versoesPorPergunta.set(item.perguntaId, item.versao ?? 0);
+          }
+          this.enfileirarFalhasEProcessar();
+        },
+        error: () => {
+          this.enfileirarFalhasEProcessar();
+        },
+      });
+  }
+
+  private enfileirarFalhasEProcessar(): void {
+    for (const [perguntaId, item] of this.falhasSalvamento.entries()) {
+      if (!this.filaPendentes.has(perguntaId)) {
+        this.filaPendentes.set(perguntaId, item);
+      }
+    }
+    this.falhasSalvamento.clear();
+    this.processarFilaSalvamento();
+  }
+
+  private processarFilaSalvamento(): void {
+    if (this.salvandoFila) {
+      this.estadoSalvamento.set('salvando');
+      return;
+    }
+    const proximo = this.filaPendentes.entries().next();
+    if (proximo.done) {
+      this.atualizarIndicadorSalvamento();
+      return;
+    }
+    const [perguntaId, item] = proximo.value;
+    this.filaPendentes.delete(perguntaId);
+    this.salvandoFila = true;
+    this.estadoSalvamento.set('salvando');
+    const geracao = this.geracaoOperacao;
+    const versaoBase = this.versoesPorPergunta.get(perguntaId) ?? 0;
+
+    this.api
+      .salvarResposta(perguntaId, item.alternativaId, item.etapaAtual, versaoBase)
+      .pipe(takeUntilDestroyed(this.destruicao))
+      .subscribe({
+        next: (salva) => {
+          this.salvandoFila = false;
+          if (geracao !== this.geracaoOperacao) {
+            return;
+          }
+          // Confere se o backend efetivamente confirmou a alternativa selecionada pela usuária.
+          if (salva.perguntaId !== perguntaId || salva.alternativaId !== item.alternativaId) {
+            if (!this.filaPendentes.has(perguntaId)) {
+              this.falhasSalvamento.set(perguntaId, item);
+            }
+            this.processarFilaSalvamento();
+            return;
+          }
+          this.versoesPorPergunta.set(perguntaId, salva.versao ?? versaoBase + 1);
+          if (!this.filaPendentes.has(perguntaId)) {
+            this.revisaoPendente.set(salva.revisaoPendente);
+          }
+          this.processarFilaSalvamento();
+        },
+        error: () => {
+          this.salvandoFila = false;
+          if (geracao !== this.geracaoOperacao) {
+            return;
+          }
+          if (!this.filaPendentes.has(perguntaId)) {
+            this.falhasSalvamento.set(perguntaId, item);
+          }
+          this.processarFilaSalvamento();
+        },
+      });
+  }
+
+  private atualizarIndicadorSalvamento(): void {
+    if (this.salvandoFila || this.filaPendentes.size > 0) {
+      this.estadoSalvamento.set('salvando');
+    } else if (this.falhasSalvamento.size > 0) {
+      this.estadoSalvamento.set('erro');
+    } else {
+      this.estadoSalvamento.set('salvo');
+    }
   }
 
   protected mudarEtapa(deslocamento: number): void {
-    this.etapa.update((etapa) => etapa + deslocamento);
+    const total = this.perguntas()?.length ?? 0;
+    const novaEtapa = Math.min(Math.max(this.etapa() + deslocamento, 0), Math.max(total - 1, 0));
+    this.etapa.set(novaEtapa);
+    if (total > 0) {
+      this.api
+        .atualizarEtapa(novaEtapa)
+        .pipe(takeUntilDestroyed(this.destruicao))
+        .subscribe({ error: () => {} });
+    }
     afterNextRender(() => this.enunciado()?.nativeElement.focus(), { injector: this.injector });
   }
 
   protected revisar(): void {
     this.areaAtual.set(null);
-    this.afinidades.set(null);
-    this.mudarEtapa(-this.etapa());
+    this.confirmandoReinicio.set(false);
+    this.emRevisao.set(true);
+    this.etapa.set(0);
+    afterNextRender(() => this.enunciado()?.nativeElement.focus(), { injector: this.injector });
+  }
+
+  protected voltarAoResultadoSalvo(): void {
+    if (!this.ultimoResultadoSalvo()) return;
+    this.emRevisao.set(false);
+    afterNextRender(() => this.tituloResultado()?.nativeElement.focus(), {
+      injector: this.injector,
+    });
+  }
+
+  protected solicitarReinicio(): void {
+    this.confirmandoReinicio.set(true);
+  }
+
+  protected cancelarReinicio(): void {
+    this.confirmandoReinicio.set(false);
+  }
+
+  protected confirmarReinicio(): void {
+    if (this.reiniciando()) return;
+    this.erro.set('');
+    this.reiniciando.set(true);
+    this.geracaoOperacao++;
+    this.filaPendentes.clear();
+    this.falhasSalvamento.clear();
+    this.api
+      .reiniciar()
+      .pipe(
+        takeUntilDestroyed(this.destruicao),
+        finalize(() => this.reiniciando.set(false)),
+      )
+      .subscribe({
+        next: () => {
+          this.respostas.set(new Map());
+          this.versoesPorPergunta.clear();
+          this.filaPendentes.clear();
+          this.falhasSalvamento.clear();
+          this.salvandoFila = false;
+          this.ultimoResultadoSalvo.set(null);
+          this.emRevisao.set(false);
+          this.revisaoPendente.set(false);
+          this.confirmandoReinicio.set(false);
+          this.areaAtual.set(null);
+          this.estadoSalvamento.set('ocioso');
+          this.etapa.set(0);
+          afterNextRender(() => this.enunciado()?.nativeElement.focus(), {
+            injector: this.injector,
+          });
+        },
+        error: (error: HttpErrorResponse) =>
+          this.erro.set(error.error?.detail ?? 'Não foi possível reiniciar o questionário.'),
+      });
   }
 
   protected avancar(): void {
@@ -432,7 +749,14 @@ export class PaginaOrientacao {
       )
       .subscribe({
         next: ({ areas }) => {
-          this.afinidades.set(areas);
+          this.geracaoOperacao++;
+          this.filaPendentes.clear();
+          this.falhasSalvamento.clear();
+          this.salvandoFila = false;
+          this.ultimoResultadoSalvo.set(areas);
+          this.emRevisao.set(false);
+          this.revisaoPendente.set(false);
+          this.estadoSalvamento.set('salvo');
           afterNextRender(() => this.tituloResultado()?.nativeElement.focus(), {
             injector: this.injector,
           });

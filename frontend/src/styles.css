@@ -483,6 +483,7 @@ app-video-pitch video {
 .rotulo {
   display: inline-flex;
   align-items: center;
+  gap: 0.3em;
   width: fit-content;
   background: var(--lilas);
   color: var(--roxo);
