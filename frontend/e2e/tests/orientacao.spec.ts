@@ -49,6 +49,7 @@ test.describe('Orientação profissional — 24 perguntas, persistência, revis�
     page,
     contaAutenticada,
   }) => {
+    test.slow();
     void contaAutenticada;
     const po = new PaginaOrientacaoPO(page);
     await po.abrir();

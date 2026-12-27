@@ -64,8 +64,8 @@ class TesteHttpOportunidades {
                         """))
                 .andRespond(withSuccess("""
                         {"totalCount":42,"jobs":[
-                          {"title":"Vaga simulada A","link":"https://br.jooble.org/jdp/teste-a","salary":"3000 - 4000 BRL"},
-                          {"title":"Vaga simulada B","link":"https://br.jooble.org/jdp/teste-b","salary":""}
+                          {"title":"Vaga simulada A","link":"https://br.jooble.org/jdp/teste-a","salary":"3000 - 4000 BRL","updated":"2026-12-20T10:00:00"},
+                          {"title":"Vaga simulada B","link":"https://br.jooble.org/jdp/teste-b","salary":"","updated":""}
                         ]}
                         """, MediaType.APPLICATION_JSON));
 
@@ -73,7 +73,9 @@ class TesteHttpOportunidades {
                         .header(HttpHeaders.AUTHORIZATION, "Bearer sessao-teste"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.items[0].salary").value("3000 - 4000 BRL"))
+                .andExpect(jsonPath("$.items[0].publishedAt").value("2026-12-20"))
                 .andExpect(jsonPath("$.items[1].salary").doesNotExist())
+                .andExpect(jsonPath("$.items[1].publishedAt").doesNotExist())
                 .andExpect(jsonPath("$.hasNext").value(true));
         servidor.verify();
     }

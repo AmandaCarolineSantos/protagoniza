@@ -18,8 +18,17 @@ export function criarCredenciais(prefixo: string): CredenciaisFicticias {
 }
 
 export function criarPdfValido(texto: string): Buffer {
-  const seguro = texto.replace(/[()\\]/g, ' ');
-  const conteudo = `BT /F1 16 Tf 72 720 Td (${seguro}) Tj ET`;
+  return criarPdfMultilinha([texto]);
+}
+
+export function criarPdfMultilinha(linhas: string[]): Buffer {
+  const comandos = linhas
+    .map((linha) => {
+      const seguro = linha.replace(/[()\\]/g, ' ');
+      return `(${seguro}) Tj T*`;
+    })
+    .join('\n');
+  const conteudo = `BT /F1 11 Tf 14 TL 50 750 Td\n${comandos}\nET`;
   const objetos = [
     '<< /Type /Catalog /Pages 2 0 R >>',
     '<< /Type /Pages /Kids [3 0 R] /Count 1 >>',

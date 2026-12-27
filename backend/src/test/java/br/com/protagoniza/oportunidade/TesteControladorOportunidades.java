@@ -29,7 +29,22 @@ class TesteControladorOportunidades {
         when(fonte.buscar("Profissão de teste", "Cidade de teste", 2)).thenReturn(retorno);
         var jwt = Jwt.withTokenValue("teste").header("alg", "none").subject("42").build();
 
-        assertThat(new ControladorOportunidades(fontes, jdbc).buscar(jwt, "  Cidade de teste  ", 2)).isEqualTo(retorno);
+        assertThat(new ControladorOportunidades(fontes, jdbc).buscar(jwt, "  Cidade de teste  ", 2, null)).isEqualTo(retorno);
         verify(fonte).buscar("Profissão de teste", "Cidade de teste", 2);
+    }
+
+    @Test
+    void usaPalavraChaveQuandoInformadaExplicitamente() {
+        var fonte = mock(FonteVagas.class);
+        @SuppressWarnings("unchecked")
+        ObjectProvider<FonteVagas> fontes = mock(ObjectProvider.class);
+        when(fontes.getIfAvailable()).thenReturn(fonte);
+        var jdbc = mock(JdbcClient.class, RETURNS_DEEP_STUBS);
+        var retorno = new FonteVagas.ResultadosBuscaVagas(5, List.of(), false);
+        when(fonte.buscar("Excel", "Recife", 1)).thenReturn(retorno);
+        var jwt = Jwt.withTokenValue("teste").header("alg", "none").subject("42").build();
+
+        assertThat(new ControladorOportunidades(fontes, jdbc).buscar(jwt, "Recife", 1, "  Excel  ")).isEqualTo(retorno);
+        verify(fonte).buscar("Excel", "Recife", 1);
     }
 }

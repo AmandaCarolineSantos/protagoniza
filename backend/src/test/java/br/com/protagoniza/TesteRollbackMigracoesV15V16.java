@@ -23,7 +23,7 @@ class TesteRollbackMigracoesV15V16 {
         var resolver = new PathMatchingResourcePatternResolver();
         for (var recurso : resolver.getResources("classpath:db/migration/V*.sql")) {
             String nome = recurso.getFilename();
-            if (nome != null && !nome.startsWith("V15__") && !nome.startsWith("V16__")) {
+            if (nome != null && extrairVersao(nome) <= 14) {
                 try (var entrada = recurso.getInputStream()) {
                     Files.copy(entrada, pastaV14.resolve(nome));
                 }
@@ -97,5 +97,13 @@ class TesteRollbackMigracoesV15V16 {
                 assertThat(rsPerguntas.getInt(1)).isEqualTo(24);
             }
         }
+    }
+
+    private static int extrairVersao(String nomeArquivo) {
+        int separador = nomeArquivo.indexOf("__");
+        if (!nomeArquivo.startsWith("V") || separador <= 1) {
+            return Integer.MAX_VALUE;
+        }
+        return Integer.parseInt(nomeArquivo.substring(1, separador));
     }
 }

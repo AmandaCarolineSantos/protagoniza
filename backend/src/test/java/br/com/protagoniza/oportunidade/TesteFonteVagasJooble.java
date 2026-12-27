@@ -35,7 +35,8 @@ class TesteFonteVagasJooble {
                 .andRespond(withSuccess("""
                         {"totalCount":45,"jobs":[{"id":25,"title":"Vaga de teste","company":"Empresa de teste",
                         "location":"Cidade de teste","link":"https://br.jooble.org/jdp/teste","source":"Origem de teste",
-                        "snippet":"Descrição retornada pelo provedor","salary":" 3000 - 4000 BRL "}]}
+                        "snippet":"<b>Descrição</b> retornada&nbsp;pelo provedor","salary":" 3000 - 4000 BRL ",
+                        "updated":"2026-12-20T14:30:00.0000000"}]}
                         """, MediaType.APPLICATION_JSON));
 
         var result = source.buscar("Função de teste", "Cidade de teste", 2);
@@ -43,6 +44,7 @@ class TesteFonteVagasJooble {
         assertThat(result.items()).singleElement().satisfies(job -> assertThat(job.title()).isEqualTo("Vaga de teste"));
         assertThat(result.items().getFirst().description()).isEqualTo("Descrição retornada pelo provedor");
         assertThat(result.items().getFirst().salary()).isEqualTo("3000 - 4000 BRL");
+        assertThat(result.items().getFirst().publishedAt()).isEqualTo("2026-12-20");
         assertThat(result.hasNext()).isTrue();
         server.verify();
     }
