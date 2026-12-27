@@ -80,6 +80,12 @@ export const routes: Routes = [
         title: 'Competências | Protagoniza',
       },
       {
+        path: 'curriculo',
+        loadComponent: () =>
+          import('./curriculo/pagina-meu-curriculo').then((modulo) => modulo.PaginaMeuCurriculo),
+        title: 'Meu currículo | Protagoniza',
+      },
+      {
         path: 'metas',
         loadComponent: () => import('./metas/goals-page').then((module) => module.PaginaMetas),
         title: 'Metas | Protagoniza',

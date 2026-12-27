@@ -43,6 +43,7 @@ const rotasPrivadas: { rota: string; titulo: string; icone: NomeIcone }[] = [
   { rota: '/perfil', titulo: 'Meu perfil', icone: 'perfil' },
   { rota: '/perfil/experiencias', titulo: 'Experiências profissionais', icone: 'trabalho' },
   { rota: '/perfil/competencias', titulo: 'Currículo e competências', icone: 'arquivo' },
+  { rota: '/curriculo', titulo: 'Meu currículo', icone: 'arquivo' },
   { rota: '/orientacao', titulo: 'Orientação profissional', icone: 'orientacao' },
   { rota: '/plano', titulo: 'Meu plano de desenvolvimento', icone: 'plano' },
   { rota: '/cursos', titulo: 'Cursos gratuitos', icone: 'curso' },

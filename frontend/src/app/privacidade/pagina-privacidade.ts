@@ -39,9 +39,11 @@ import { Component } from '@angular/core';
           <strong>Dados opcionais do perfil e acompanhamento:</strong> situação profissional, tempo
           de afastamento do mercado (opcional; ausência não impede nenhuma jornada e não filtra
           vagas), área profissional anterior, área e profissão desejadas, disponibilidade semanal de
-          estudo, experiências profissionais, competências confirmadas, planos e metas. Esses dados
-          são usados para montar seu plano de desenvolvimento personalizado e acompanhar seu
-          progresso.
+          estudo, experiências profissionais, formação acadêmica, cursos e certificações pessoais,
+          idiomas, competências confirmadas, planos, metas e preferências de montagem do currículo
+          (modelo selecionado, telefone/cidade opcionais, objetivo, resumo, links profissionais e
+          seções visíveis). Esses dados são usados para montar seu plano de desenvolvimento
+          personalizado, acompanhar seu progresso e gerar seu currículo sob demanda.
         </p>
         <p>
           <strong>Questionário de orientação profissional:</strong> as respostas às 24 perguntas, o
@@ -64,10 +66,12 @@ import { Component } from '@angular/core';
         <h2>Processamento e descarte de currículos PDF</h2>
         <p>
           O arquivo PDF enviado (até 2 MiB e 10 páginas com texto selecionável) é utilizado apenas
-          durante a análise para sugerir competências do catálogo. O arquivo original não é
-          armazenado permanentemente e o texto extraído é descartado ao término do processamento,
-          sem registro em logs. Permanecem no perfil somente as competências e experiências que
-          você confirmar e salvar.
+          durante a análise para sugerir competências do catálogo e estruturar informações
+          profissionais para revisão. O arquivo original não é armazenado permanentemente e o texto
+          extraído é descartado ao término do processamento, sem registro em logs. Permanecem no
+          perfil somente as competências, experiências, formações, certificações e idiomas que
+          você confirmar e salvar. Os currículos exportados em PDF na área <strong>Meu currículo</strong>
+          também são gerados sob demanda em memória e não ficam armazenados no servidor.
         </p>
       </section>
 
@@ -76,7 +80,8 @@ import { Component } from '@angular/core';
         <p>
           Na área de perfil, escolha <strong>Excluir minha conta</strong>, confirme a decisão e
           informe sua senha atual. A exclusão encerra imediatamente a sessão e elimina, em operação
-          transacional na base ativa, sua conta, perfil, experiências, competências pessoais,
+          transacional na base ativa, sua conta, perfil, experiências, formação acadêmica,
+          certificações pessoais, idiomas, preferências de currículo, competências pessoais,
           respostas e resultados do questionário vocacional, planos, metas, progresso, sessões
           ativas, tokens de recuperação e registros de controle de acesso. O
           catálogo compartilhado de áreas, profissões, competências e cursos permanece preservado.

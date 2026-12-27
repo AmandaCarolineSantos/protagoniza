@@ -1,14 +1,19 @@
 package br.com.protagoniza.perfil;
 
 import java.time.LocalDate;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 
 import br.com.protagoniza.catalogo.ConsultasCatalogo.ItemCatalogo;
-import br.com.protagoniza.perfil.ControladorHistoricoProfissional.ResumoExperiencia;
+import br.com.protagoniza.curriculo.NormalizadorTextoCurriculo;
 import br.com.protagoniza.perfil.ControladorHistoricoProfissional.DadosExperiencia;
+import br.com.protagoniza.perfil.ControladorHistoricoProfissional.ItemImportacaoExperiencia;
 import br.com.protagoniza.perfil.ControladorHistoricoProfissional.PaginaExperiencias;
 import br.com.protagoniza.perfil.ControladorHistoricoProfissional.RespostaCompetencias;
+import br.com.protagoniza.perfil.ControladorHistoricoProfissional.ResultadoImportacaoExperiencias;
+import br.com.protagoniza.perfil.ControladorHistoricoProfissional.ResumoExperiencia;
 import org.springframework.http.HttpStatus;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Service;
@@ -54,6 +59,75 @@ class HistoricoProfissional {
                 RETURNING e.id, e.role, e.organization, e.started_on, e.ended_on, e.description
                 """), input).params(Map.of("id", id, "userId", userId))).optional()
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Experiência não encontrada"));
+    }
+
+    @Transactional
+    void removerExperiencia(long userId, long id) {
+        int removidas = jdbc.sql("""
+                DELETE FROM professional_experiences e
+                USING professional_profiles p
+                WHERE e.id = :id AND e.profile_id = p.id AND p.user_id = :userId
+                """).params(Map.of("id", id, "userId", userId)).update();
+        if (removidas == 0) {
+            throw new ResponseStatusException(HttpStatus.NOT_FOUND, "Experiência não encontrada");
+        }
+    }
+
+    @Transactional
+    ResultadoImportacaoExperiencias importarExperiencias(long userId, List<ItemImportacaoExperiencia> items) {
+        jdbc.sql("SELECT id FROM professional_profiles WHERE user_id = :userId FOR UPDATE")
+                .param("userId", userId).query(Long.class).optional()
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Perfil não encontrado"));
+
+        List<ResumoExperiencia> existentes = new ArrayList<>(mapearExperiencias(jdbc.sql("""
+                SELECT e.id, e.role, e.organization, e.started_on, e.ended_on, e.description
+                FROM professional_experiences e
+                JOIN professional_profiles p ON p.id = e.profile_id
+                WHERE p.user_id = :userId
+                ORDER BY e.id DESC
+                """).param("userId", userId)).list());
+
+        List<ResumoExperiencia> importadas = new ArrayList<>();
+        int atualizadas = 0;
+        int ignoradas = 0;
+
+        for (ItemImportacaoExperiencia item : items) {
+            DadosExperiencia dados = new DadosExperiencia(item.role(), item.organization(),
+                    item.startedOn(), item.endedOn(), item.description());
+            if (item.substituirId() != null) {
+                ResumoExperiencia atualizada = atualizarExperiencia(userId, item.substituirId(), dados);
+                importadas.add(atualizada);
+                atualizadas++;
+                existentes.removeIf(e -> e.id() == atualizada.id());
+                existentes.add(atualizada);
+                continue;
+            }
+            if (ehDuplicata(dados, existentes)) {
+                ignoradas++;
+                continue;
+            }
+            ResumoExperiencia criada = criarExperiencia(userId, dados);
+            importadas.add(criada);
+            existentes.add(criada);
+        }
+        return new ResultadoImportacaoExperiencias(importadas, atualizadas, ignoradas);
+    }
+
+    private static boolean ehDuplicata(DadosExperiencia candidata, List<ResumoExperiencia> existentes) {
+        String cargo = NormalizadorTextoCurriculo.normalizarParaComparacao(candidata.role());
+        String empresa = NormalizadorTextoCurriculo.normalizarParaComparacao(candidata.organization());
+        for (ResumoExperiencia existente : existentes) {
+            String cargoEx = NormalizadorTextoCurriculo.normalizarParaComparacao(existente.role());
+            String empresaEx = NormalizadorTextoCurriculo.normalizarParaComparacao(existente.organization());
+            boolean mesmoCargo = cargo.equals(cargoEx);
+            boolean mesmaEmpresa = empresa.equals(empresaEx) || (empresa.isEmpty() && empresaEx.isEmpty());
+            boolean mesmoPeriodo = Objects.equals(candidata.startedOn(), existente.startedOn())
+                    && Objects.equals(candidata.endedOn(), existente.endedOn());
+            if (mesmoCargo && (mesmaEmpresa || mesmoPeriodo)) {
+                return true;
+            }
+        }
+        return false;
     }
 
     RespostaCompetencias listarCompetencias(long userId) {

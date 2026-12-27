@@ -778,3 +778,183 @@ input[type='radio'] {
     grid-template-columns: minmax(0, 1fr);
   }
 }
+
+
+/* Análise inteligente e Meu currículo */
+.cabecalho-secao-inline {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--esp-2);
+  margin-bottom: var(--esp-2);
+}
+.bloco-revisao-curriculo {
+  margin-top: var(--esp-3);
+  display: grid;
+  gap: var(--esp-3);
+}
+.aviso-revisao {
+  padding: var(--esp-3);
+  border-radius: var(--raio);
+  border: 1px solid #f59e0b;
+  background: #fffbeb;
+}
+.secao-importacao-exp {
+  display: grid;
+  gap: var(--esp-3);
+}
+.cartao-revisao-exp {
+  padding: var(--esp-3);
+  border-radius: var(--raio);
+  border: 1px solid var(--borda);
+  background: #ffffff;
+  display: grid;
+  gap: var(--esp-2);
+}
+.cabecalho-cartao-exp {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--esp-2);
+}
+.selo-confiabilidade {
+  display: inline-flex;
+  align-items: center;
+  padding: 0.2rem 0.65rem;
+  border-radius: 999px;
+  font-size: 0.82rem;
+  font-weight: 600;
+  background: var(--lilas);
+  color: var(--roxo);
+}
+.selo-confiabilidade[data-nivel='IDENTIFICADA'] {
+  background: #dcfce7;
+  color: #166534;
+}
+.selo-confiabilidade[data-nivel='INCOMPLETA'] {
+  background: #fef3c7;
+  color: #92400e;
+}
+.selo-confiabilidade[data-nivel='REVISAO'] {
+  background: #fee2e2;
+  color: #991b1b;
+}
+.texto-alerta-suave {
+  margin: 0;
+  color: #92400e;
+  font-size: 0.9rem;
+}
+.grade-campos-exp {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(14rem, 1fr));
+  gap: var(--esp-2);
+}
+.acoes-inline {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--esp-2);
+  align-items: center;
+}
+.checks-inline {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--esp-2) var(--esp-3);
+  margin-block: var(--esp-2);
+}
+.resumo-outras-secoes,
+.assistente-escrita,
+.subbloco-selecao {
+  padding: var(--esp-3);
+  border-radius: var(--raio);
+  background: var(--lilas);
+  display: grid;
+  gap: var(--esp-2);
+}
+.abas-curriculo {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--esp-2);
+  margin-bottom: var(--esp-3);
+}
+.abas-curriculo button[role='tab'] {
+  background: #ffffff;
+  color: var(--texto);
+  border: 1px solid var(--borda);
+}
+.abas-curriculo button[role='tab'].ativa {
+  background: var(--roxo);
+  color: #ffffff;
+  border-color: var(--roxo);
+}
+.grade-modelos-cv {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(15rem, 1fr));
+  gap: var(--esp-3);
+  margin-bottom: var(--esp-3);
+}
+.cartao-modelo {
+  padding: var(--esp-3);
+  border-radius: var(--raio);
+  border: 2px solid var(--borda);
+  background: #ffffff;
+  display: grid;
+  gap: 0.35rem;
+  cursor: pointer;
+}
+.cartao-modelo.selecionado {
+  border-color: var(--roxo);
+  background: var(--lilas);
+}
+.previa-a4 {
+  max-width: 52rem;
+  margin-inline: auto;
+  width: 100%;
+  background: #ffffff;
+  color: #1e293b;
+  border: 1px solid var(--borda);
+  border-radius: var(--raio);
+  padding: clamp(1.25rem, 4vw, 2.5rem);
+  box-shadow: 0 8px 24px rgba(30, 41, 59, 0.08);
+  display: grid;
+  gap: var(--esp-3);
+}
+.previa-a4[data-modelo='MODERNO'] {
+  border-top: 10px solid #6d28d9;
+}
+.previa-a4[data-modelo='MODERNO'] .previa-cabecalho h2,
+.previa-a4[data-modelo='MODERNO'] .previa-secao h3,
+.previa-a4[data-modelo='PRIMEIRO_EMPREGO'] .previa-cabecalho h2,
+.previa-a4[data-modelo='PRIMEIRO_EMPREGO'] .previa-secao h3 {
+  color: #6d28d9;
+}
+.previa-a4[data-modelo='PRIMEIRO_EMPREGO'] .previa-cabecalho {
+  background: #f5f3ff;
+  padding: var(--esp-3);
+  border-radius: var(--raio);
+}
+.previa-cabecalho h2 {
+  margin: 0 0 0.25rem;
+  font-size: 1.5rem;
+}
+.previa-contatos,
+.previa-links {
+  margin: 0;
+  color: #475569;
+  font-size: 0.92rem;
+  overflow-wrap: anywhere;
+}
+.previa-secao h3 {
+  margin: 0 0 0.5rem;
+  padding-bottom: 0.25rem;
+  border-bottom: 1px solid #cbd5e1;
+  font-size: 1.05rem;
+}
+.previa-secao p {
+  margin: 0.25rem 0;
+  white-space: pre-line;
+}
+.previa-item {
+  margin-bottom: 0.65rem;
+}

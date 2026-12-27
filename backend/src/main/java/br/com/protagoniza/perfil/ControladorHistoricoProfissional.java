@@ -13,6 +13,7 @@ import jakarta.validation.constraints.Size;
 import org.springframework.http.HttpStatus;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.security.oauth2.jwt.Jwt;
+import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
@@ -49,6 +50,18 @@ class ControladorHistoricoProfissional {
         return history.atualizarExperiencia(Long.parseLong(jwt.getSubject()), id, input);
     }
 
+    @DeleteMapping("/experiences/{id}")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    void removerExperiencia(@AuthenticationPrincipal Jwt jwt, @PathVariable long id) {
+        history.removerExperiencia(Long.parseLong(jwt.getSubject()), id);
+    }
+
+    @PostMapping("/experiences/import")
+    ResultadoImportacaoExperiencias importarExperiencias(@AuthenticationPrincipal Jwt jwt,
+                                                         @Valid @RequestBody PedidoImportacaoExperiencias input) {
+        return history.importarExperiencias(Long.parseLong(jwt.getSubject()), input.items());
+    }
+
     @GetMapping("/skills")
     RespostaCompetencias listarCompetencias(@AuthenticationPrincipal Jwt jwt) {
         return history.listarCompetencias(Long.parseLong(jwt.getSubject()));
@@ -68,6 +81,18 @@ class ControladorHistoricoProfissional {
     }
 
     record PaginaExperiencias(List<ResumoExperiencia> items, boolean hasNext) {
+    }
+
+    record ItemImportacaoExperiencia(@NotBlank @Size(max = 150) String role, @Size(max = 150) String organization,
+                                     LocalDate startedOn, LocalDate endedOn, @Size(max = 4_000) String description,
+                                     @Positive Long substituirId) {
+    }
+
+    record PedidoImportacaoExperiencias(@NotNull @Size(max = 30) List<@NotNull @Valid ItemImportacaoExperiencia> items) {
+    }
+
+    record ResultadoImportacaoExperiencias(List<ResumoExperiencia> importadas, int atualizadas,
+                                           int ignoradasPorDuplicidade) {
     }
 
     record CompetenciasSelecionadas(@NotNull @Size(max = 100) List<@NotNull @Positive Long> skillIds) {
