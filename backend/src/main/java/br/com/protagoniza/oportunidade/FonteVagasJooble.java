@@ -78,11 +78,50 @@ final class FonteVagasJooble implements FonteVagas {
             if (!domain.equals("jooble.org") && !domain.endsWith(".jooble.org")) {
                 return null;
             }
-            String remuneracao = job.salary() == null || job.salary().isBlank() ? null : job.salary().strip();
-            return new OportunidadeProfissional(job.title(), job.company(), job.location(), job.source(), link, job.snippet(), remuneracao);
+            String empresa = limparOpcional(job.company());
+            String local = limparOpcional(job.location());
+            String origem = limparOpcional(job.source());
+            String descricao = limparDescricao(job.snippet());
+            String remuneracao = limparOpcional(job.salary());
+            String dataPublicacao = extrairDataPublicacao(job.updated());
+            return new OportunidadeProfissional(job.title().strip(), empresa, local, origem, link, descricao, remuneracao, dataPublicacao);
         } catch (IllegalArgumentException exception) {
             return null;
         }
+    }
+
+    private static String limparOpcional(String valor) {
+        if (valor == null) {
+            return null;
+        }
+        String limpo = valor.strip();
+        return limpo.isEmpty() ? null : limpo;
+    }
+
+    private static String limparDescricao(String valor) {
+        String limpo = limparOpcional(valor);
+        if (limpo == null) {
+            return null;
+        }
+        String semHtml = limpo.replaceAll("<[^>]+>", " ")
+                .replace("&nbsp;", " ")
+                .replace("&amp;", "&")
+                .replace("&quot;", "\"")
+                .replace("&#39;", "'")
+                .replace("&lt;", "<")
+                .replace("&gt;", ">")
+                .replaceAll("\\s+", " ")
+                .strip();
+        return semHtml.isEmpty() ? null : semHtml;
+    }
+
+    private static String extrairDataPublicacao(String updated) {
+        String limpo = limparOpcional(updated);
+        if (limpo == null || limpo.length() < 10) {
+            return null;
+        }
+        String data = limpo.substring(0, 10);
+        return data.matches("\\d{4}-\\d{2}-\\d{2}") ? data : null;
     }
 
     record ConsultaVagas(String keywords, String location, int page, @JsonProperty("ResultOnPage") int tamanhoPagina) {
@@ -93,6 +132,7 @@ final class FonteVagasJooble implements FonteVagas {
     }
 
     @JsonIgnoreProperties(ignoreUnknown = true)
-    record VagaJooble(String title, String company, String location, String source, String link, String snippet, String salary) {
+    record VagaJooble(String title, String company, String location, String source, String link, String snippet,
+                      String salary, String updated) {
     }
 }

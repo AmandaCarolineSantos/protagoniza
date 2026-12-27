@@ -77,6 +77,7 @@ export interface Oportunidade {
   listingUrl: string;
   description: string | null;
   salary: string | null;
+  publishedAt?: string | null;
 }
 
 @Injectable({ providedIn: 'root' })
@@ -112,10 +113,14 @@ export class ApiCapacitacao {
     return this.http.post<EstimativaPlano>('/api/v1/plans/preview/estimate', { courseIds });
   }
 
-  buscarOportunidades(location: string, page: number) {
+  buscarOportunidades(location: string, page: number, keywords?: string) {
+    const params: Record<string, string | number> = { location, page };
+    if (keywords && keywords.trim()) {
+      params['keywords'] = keywords.trim();
+    }
     return this.http.get<{ items: Oportunidade[]; reportedTotal: number; hasNext: boolean }>(
       '/api/v1/opportunities',
-      { params: { location, page } },
+      { params },
     );
   }
 }

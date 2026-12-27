@@ -18,6 +18,7 @@ import {
   Oportunidade,
   PreviaPlano,
   formatarCargaHoraria,
+  formatarDataCivil,
   rotuloCertificado,
 } from './learning-api';
 
@@ -645,7 +646,10 @@ export class PaginaPlano {
       </section>
       <section class="painel" aria-labelledby="titulo-busca-jooble">
         <h2 id="titulo-busca-jooble">Vagas da Jooble no Protagoniza</h2>
-        <p>Esta consulta usa a profissão salva no perfil e exige uma cidade ou região.</p>
+        <p>
+          Esta consulta utiliza o termo informado acima (ou a profissão salva no perfil) e exige
+          uma cidade ou região.
+        </p>
         <button id="buscar-vagas-jooble" type="button" [disabled]="pending()" (click)="buscar()">
           Buscar vagas da Jooble
         </button>
@@ -690,6 +694,9 @@ export class PaginaPlano {
               @if (job.salary) {
                 <p><strong>Remuneração:</strong> {{ job.salary }}</p>
               }
+              @if (job.publishedAt) {
+                <p class="texto-suave"><strong>Atualizada em:</strong> {{ formatarDataCivil(job.publishedAt) }}</p>
+              }
               <a class="link-acao" [href]="job.listingUrl" target="_blank" rel="noopener noreferrer"
                 >Ver oportunidade <app-icone nome="externa"
               /></a>
@@ -711,6 +718,7 @@ export class PaginaPlano {
   `,
 })
 export class PaginaOportunidades {
+  protected readonly formatarDataCivil = formatarDataCivil;
   private readonly api = inject(ApiCapacitacao);
   private readonly destruicao = inject(DestroyRef);
   protected readonly termoPesquisa = new FormControl('', { nonNullable: true });
@@ -731,6 +739,8 @@ export class PaginaOportunidades {
   protected readonly page = signal(1);
   protected readonly hasNext = signal(false);
   private localizacaoConsultada = '';
+  private termoConsultado = '';
+  private profissaoDoPerfil = '';
 
   constructor() {
     const catalogo = inject(ApiHistoricoProfissional);
@@ -747,6 +757,7 @@ export class PaginaOportunidades {
       .subscribe({
         next: (nome) => {
           this.semProfissao.set(!nome);
+          this.profissaoDoPerfil = nome ?? '';
           if (nome && this.termoPesquisa.pristine) this.termoPesquisa.setValue(nome);
         },
         error: () => this.semProfissao.set(true),
@@ -762,19 +773,21 @@ export class PaginaOportunidades {
       return;
     }
     this.matches.set(null);
-    this.consultar(location, 1);
+    const termo = this.termoPesquisa.value.trim();
+    const palavraChave = termo && termo !== this.profissaoDoPerfil ? termo : '';
+    this.consultar(location, 1, palavraChave);
   }
 
   protected navegar(page: number): void {
-    this.consultar(this.localizacaoConsultada, page);
+    this.consultar(this.localizacaoConsultada, page, this.termoConsultado);
   }
 
-  private consultar(location: string, page: number): void {
+  private consultar(location: string, page: number, keywords: string): void {
     this.error.set('');
     this.provedorIndisponivel.set(false);
     this.pending.set(true);
     this.api
-      .buscarOportunidades(location, page)
+      .buscarOportunidades(location, page, keywords)
       .pipe(
         takeUntilDestroyed(this.destruicao),
         finalize(() => this.pending.set(false)),
@@ -782,6 +795,7 @@ export class PaginaOportunidades {
       .subscribe({
         next: ({ items, hasNext }) => {
           this.localizacaoConsultada = location;
+          this.termoConsultado = keywords;
           this.matches.set(items);
           this.page.set(page);
           this.hasNext.set(hasNext);
