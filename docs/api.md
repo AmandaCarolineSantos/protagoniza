@@ -45,14 +45,22 @@ Exemplo — `POST /api/v1/account/deletion` (requisição):
 | `GET` | `/api/v1/profile/me/experiences` | JWT | `200` | Lista experiências da usuária |
 | `POST` | `/api/v1/profile/me/experiences` | JWT | `201` / `400` | Cadastra experiência (`endedOn >= startedOn`) |
 | `PUT` | `/api/v1/profile/me/experiences/{id}` | JWT | `200` / `404` | Atualiza experiência da própria usuária |
+| `DELETE` | `/api/v1/profile/me/experiences/{id}` | JWT | `204` / `404` | Remove experiência da própria usuária |
+| `POST` | `/api/v1/profile/me/experiences/import` | JWT | `200` / `400` | Importa experiências revisadas do currículo com proteção contra duplicidade e atualização opcional via `substituirId` |
+| `GET`/`POST`/`PUT`/`DELETE` | `/api/v1/profile/me/educations` (`/{id}`) | JWT | `200`/`201`/`204` | CRUD de formação acadêmica isolado por conta |
+| `GET`/`POST`/`PUT`/`DELETE` | `/api/v1/profile/me/certifications` (`/{id}`) | JWT | `200`/`201`/`204` | CRUD de cursos e certificações pessoais (separado do catálogo Protagoniza) |
+| `GET`/`POST`/`PUT`/`DELETE` | `/api/v1/profile/me/languages` (`/{id}`) | JWT | `200`/`201`/`204` | CRUD de idiomas e proficiência declarada pela usuária |
 | `GET` | `/api/v1/profile/me/skills` | JWT | `200` | Lista competências confirmadas |
 | `PUT` | `/api/v1/profile/me/skills` | JWT | `200` / `400` | Substitui o conjunto de `skillIds` confirmados |
 
-## 4. Análise de currículo PDF
+## 4. Análise de currículo PDF e Meu currículo
 
 | Método | Rota | Auth | Status | Finalidade e limites |
 | --- | --- | --- | --- | --- |
-| `POST` | `/api/v1/resumes/analyze` | JWT | `200` / `400` / `413` / `429` | Recebe `multipart/form-data` (`file` `.pdf`, até 2 MiB, até 10 páginas), retorna apenas `{ "skills": [...] }` sem persistir o PDF. Limite por conta: 5 tentativas/60 s (`429`); Nginx: `30r/m` (`429`) |
+| `POST` | `/api/v1/resumes/analyze` | JWT | `200` / `400` / `413` / `422` / `429` | Recebe `multipart/form-data` (`file` `.pdf`, até 2 MiB, até 10 páginas, 50.000 caracteres), retorna `skills` (retrocompatível) + `competenciasDetalhadas`, `contato`, `resumo`, `objetivo`, `experiencias` (com detecção de duplicidade), `formacoes`, `certificacoes`, `idiomas` e `avisos`, sem persistir o PDF. Limite por conta: 5 tentativas/60 s (`429`); Nginx: `30r/m` (`429`) |
+| `GET` | `/api/v1/resumes/me` | JWT | `200` | Retorna perfil base, configuração salva, experiências, competências, formações, certificações e idiomas para montagem de `Meu currículo` |
+| `PUT` | `/api/v1/resumes/me/config` | JWT | `200` / `400` | Salva preferências de montagem (`template`: `PROFISSIONAL_ATS`, `MODERNO`, `PRIMEIRO_EMPREGO`, contato opcional, resumo, objetivo, links, projetos e visibilidade de seções) |
+| `POST` | `/api/v1/resumes/export` | JWT | `200` / `400` | Gera e retorna o currículo A4 em `application/pdf` com texto selecionável via Apache PDFBox (`Cache-Control: no-store`), sem armazenar o PDF no servidor |
 
 ## 5. Orientação profissional
 

@@ -1,6 +1,6 @@
 # Modelo de dados do Protagoniza
 
-O banco de dados PostgreSQL 17 é gerenciado exclusivamente por migrations Flyway (`V1` a `V16`), sem geração automática de esquema pelo Hibernate (`ddl-auto: validate`).
+O banco de dados PostgreSQL 17 é gerenciado exclusivamente por migrations Flyway (`V1` a `V19`), sem geração automática de esquema pelo Hibernate (`ddl-auto: validate`).
 
 ## Diagrama entidade-relacionamento
 
@@ -18,6 +18,10 @@ erDiagram
     user_accounts ||--o{ development_plans : "cria"
     user_accounts ||--o{ goals : "acompanha"
     professional_profiles ||--o{ professional_experiences : "registra"
+    professional_profiles ||--o{ academic_educations : "cursa"
+    professional_profiles ||--o{ personal_certifications : "declara"
+    professional_profiles ||--o{ user_languages : "fala"
+    professional_profiles ||--o| resume_configs : "personaliza"
     development_plans ||--o{ goals : "agrupa"
 
     career_areas ||--o{ professions : "contem"
@@ -48,7 +52,7 @@ erDiagram
 | `career_areas` | Áreas profissionais aprovadas | 8 |
 | `professions` | Profissões vinculadas às áreas (`UNIQUE (career_area_id, name)`) | 80 |
 | `skills` | Competências técnicas e comportamentais reutilizáveis (`UNIQUE (name)`) | 165 |
-| `skill_synonyms` | Sinônimos opcionais para busca e leitura de currículo (`V3`) | 0 |
+| `skill_synonyms` | Sinônimos aprovados para busca e leitura de currículo (`V3`, `V17`, `V19`) | 574 (165/165 competências) |
 | `profession_skills` | Vínculos profissão–competência (exatamente 5 por profissão) | 400 |
 | `courses` | Cursos gratuitos (`is_free`, `duration_minutes > 0`, `certificate_type`, `enrollment_deadline`, `language`, `last_verified_at`) | 150 (6 instituições) |
 | `course_skills` | Vínculos curso–competência (146 competências cobertas — 88,5%; 19 sem curso) | 367 |
@@ -73,9 +77,13 @@ erDiagram
 | `guidance_answers` | `N:1` com `guidance_progress` (`ON DELETE CASCADE`, `V15`) | 1 resposta por `(user_id, question_id)` com FK composta `(option_id, question_id) -> guidance_options (id, question_id)` |
 | `guidance_results` | `N:1` com `guidance_progress` (`ON DELETE CASCADE`, `V15`) | Último resultado concluído das 8 áreas (`raw_points`, `normalized_index`, `rank_position`) |
 | `auth_sessions` | `N:1` com `user_accounts` (`ON DELETE CASCADE`, `V16`) | Família (`family_id`), hash SHA-256 do refresh token rotativo, expiração absoluta (`expires_at`), `revoked_at` e `replaced_by` |
+| `academic_educations` | `N:1` com `professional_profiles` (`ON DELETE CASCADE`, `V18`) | Instituição, curso, nível (`ENSINO_MEDIO`..`DOUTORADO`/`OUTRO`), situação (`CONCLUIDO`, `EM_ANDAMENTO`, `INTERROMPIDO`) e datas opcionais |
+| `personal_certifications` | `N:1` com `professional_profiles` (`ON DELETE CASCADE`, `V18`) | Cursos e certificações declarados pela usuária (separados do catálogo de cursos do Protagoniza) |
+| `user_languages` | `N:1` com `professional_profiles` (`ON DELETE CASCADE`, `V18`) | Idioma e proficiência informada pela usuária (`BASICO`..`NATIVO`) |
+| `resume_configs` | `1:1` com `professional_profiles` (`ON DELETE CASCADE`, `V18`) | Preferências de montagem de `Meu currículo` (modelo, contato opcional, objetivo, resumo, links, projetos e visibilidade de seções; sem armazenar PDFs) |
 
 ## Integridade referencial, metas e exclusão transacional
 
 - **Exclusão da conta (`V12`, `V15`, `V16`):** `DELETE FROM user_accounts WHERE id = :userId` executa em transação e aciona `ON DELETE CASCADE` em todas as tabelas pessoais vinculadas à conta (incluindo `guidance_progress`, `guidance_answers`, `guidance_results` e `auth_sessions`), sem tocar em `career_areas`, `professions`, `skills`, `courses` ou `guidance_questions`/`guidance_options`/`guidance_option_weights`.
 - **Metas e progresso:** metas pessoais possuem `development_plan_id = NULL` e podem ser renomeadas e concluídas; metas geradas pelo plano vinculam-se ao plano da profissão desejada, são criadas de forma idempotente (evitando duplicidades por título no mesmo plano) e entram no cálculo unificado de progresso (`completed / total`).
-- **Histórico de migrations:** `V1` (esquema inicial), `V2` (disponibilidade semanal `0`), `V3` (sinônimos), `V4` (8 áreas e 80 profissões), `V5` (questionário), `V6` (`is_free`), `V7` (recuperação de senha), `V8` (`certificate_type` e `points BETWEEN 0 AND 3`), `V9` (catálogo definitivo de 1.125 registros), `V10` (`enrollment_deadline` das 28 ofertas IFRS 2026B), `V11` (remoção de `age`), `V12` (exclusão em cascata, revogação de tokens e limite de uploads), `V13` (`language` e `last_verified_at` opcionais em `courses`, preservando `NULL` nos 71 cursos anteriores), `V14` (ampliação com 79 cursos gratuitos verificados e 190 vínculos de Fundação Bradesco, Santander Open Academy e Udemy), `V15` (persistência do progresso, respostas e resultados do questionário vocacional) e `V16` (sessões de refresh token rotativo com detecção de reuso).
+- **Histórico de migrations:** `V1` (esquema inicial), `V2` (disponibilidade semanal `0`), `V3` (sinônimos), `V4` (8 áreas e 80 profissões), `V5` (questionário), `V6` (`is_free`), `V7` (recuperação de senha), `V8` (`certificate_type` e `points BETWEEN 0 AND 3`), `V9` (catálogo definitivo de 1.125 registros), `V10` (`enrollment_deadline` das 28 ofertas IFRS 2026B), `V11` (remoção de `age`), `V12` (exclusão em cascata, revogação de tokens e limite de uploads), `V13` (`language` e `last_verified_at` opcionais em `courses`, preservando `NULL` nos 71 cursos anteriores), `V14` (ampliação com 79 cursos gratuitos verificados e 190 vínculos de Fundação Bradesco, Santander Open Academy e Udemy), `V15` (persistência do progresso, respostas e resultados do questionário vocacional), `V16` (sessões de refresh token rotativo com detecção de reuso), `V17` (585 sinônimos aprovados para as 165 competências), `V18` (formação acadêmica, certificações pessoais, idiomas e configuração de `Meu currículo`) e `V19` (remoção das 11 associações ambíguas/duplicadas de sinônimos, consolidando 574 sinônimos ativos).

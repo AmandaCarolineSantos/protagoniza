@@ -18,7 +18,8 @@ Muitas mulheres enfrentam barreiras de informação e planejamento ao iniciar a 
 ## Principais funcionalidades
 
 - **Orientação profissional (24 perguntas × 4 alternativas):** salva automaticamente cada resposta e a etapa atual no PostgreSQL, retoma o preenchimento entre acessos, persiste o último resultado normalizado (`0 a 100`) nas 8 áreas com desempate determinístico (sem caráter de diagnóstico psicológico), permite revisar respostas com aviso de recálculo e reiniciar mediante confirmação explícita.
-- **Análise de currículo PDF:** extrai texto localmente (até 2 MiB e 10 páginas), sugere competências do catálogo sem armazenar permanentemente o PDF original e salva apenas o que a usuária confirmar.
+- **Análise inteligente de currículo PDF e importação de experiências:** extrai texto localmente via Apache PDFBox (até 2 MiB e 10 páginas), reconhece as 165 competências e os **574 sinônimos aprovados** (`V17` + `V19`) filtrando menções negativas/futuras, estrutura experiências/formação/certificações/idiomas para revisão e importa experiências sem duplicidades, descartando o PDF original ao fim da análise.
+- **Meu currículo (criação e exportação em PDF):** reúne dados confirmados do perfil, experiências, formação acadêmica, certificações pessoais e idiomas (`V18`), oferece assistente determinístico de escrita (modelos editáveis para primeiro emprego, retorno ao mercado e transição de carreira), pré-visualização ao vivo e exportação A4 com texto selecionável via Apache PDFBox em 3 modelos (*Profissional / ATS*, *Moderno* e *Primeiro emprego*), sem armazenar PDFs gerados no servidor.
 - **Plano de desenvolvimento personalizado (para todas as 80 profissões):** compara as 5 competências exigidas pela profissão desejada com as competências confirmadas pela usuária, lista cursos gratuitos associados, estima o tempo de estudo (sem duplicar cursos repetidos e sem contabilizar carga desconhecida como zero) e gera metas de forma idempotente — inclusive para competências sem cursos cadastrados.
 - **Catálogo de cursos gratuitos:** filtra por competência, diferencia acesso gratuito de situação do certificado (`GRATUITO`, `PAGO`, `NAO_OFERECE`, `NAO_INFORMADO`) e exibe prazos de inscrição quando aplicável.
 - **Metas e visão geral:** criação de metas pessoais, conclusão de metas do plano, barra de progresso consolidada e isolamento completo por usuária.
@@ -60,11 +61,11 @@ Muitas mulheres enfrentam barreiras de informação e planejamento ao iniciar a 
 ## Stack tecnológica e arquitetura
 
 - **Frontend:** Angular 21 (standalone components, signals, lazy routes), TypeScript, Vitest, Nginx não privilegiado.
-- **Backend:** Java 21, Spring Boot, Spring MVC, Spring Security (JWT + PBKDF2-HMAC-SHA256), Spring Data JPA + `JdbcClient`, Apache PDFBox, Flyway (`V1`–`V16`).
+- **Backend:** Java 21, Spring Boot, Spring MVC, Spring Security (JWT + PBKDF2-HMAC-SHA256), Spring Data JPA + `JdbcClient`, Apache PDFBox, Flyway (`V1`–`V19`).
 - **Banco e infraestrutura:** PostgreSQL 17, Docker e Docker Compose, Testcontainers, scripts operacionais e de importação em Python 3 (stdlib).
 
 Documentação detalhada:
-- [Arquitetura](docs/arquitetura.md) · [Modelo de dados](docs/modelo-dados.md) · [API REST](docs/api.md)
+- [Arquitetura](docs/arquitetura.md) · [Modelo de dados](docs/modelo-dados.md) · [API REST](docs/api.md) · [Análise de currículo](docs/analise-curriculo.md) · [Gerador de currículo](docs/gerador-curriculo.md)
 - [Jornadas profissionais](docs/jornadas.md) · [Normalização das afinidades](docs/normalizacao-afinidades.md) · [Importação do catálogo](docs/importacao-catalogo.md)
 - [Estratégia de testes](docs/testes.md) · [Segurança e privacidade](docs/seguranca-e-privacidade.md) · [Correção de sessão e questionário](docs/correcao-sessao-e-questionario.md) · [Integração Jooble](docs/integracao-jooble.md) · [Manual de produção (VPS)](docs/deploy.md)
 
