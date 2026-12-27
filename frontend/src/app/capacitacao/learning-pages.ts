@@ -663,6 +663,11 @@ export class PaginaPlano {
             <h2>Provedor indisponível</h2>
           }
           <p role="alert">{{ error() }}</p>
+          @if (provedorIndisponivel() && ultimaLocalizacaoTentada()) {
+            <button type="button" class="secundario" [disabled]="pending()" (click)="tentarNovamente()">
+              Tentar novamente
+            </button>
+          }
         </section>
       }
       @if (matches(); as items) {
@@ -741,6 +746,9 @@ export class PaginaOportunidades {
   private localizacaoConsultada = '';
   private termoConsultado = '';
   private profissaoDoPerfil = '';
+  protected readonly ultimaLocalizacaoTentada = signal('');
+  private ultimoTermoTentado = '';
+  private ultimaPaginaTentada = 1;
 
   constructor() {
     const catalogo = inject(ApiHistoricoProfissional);
@@ -782,7 +790,15 @@ export class PaginaOportunidades {
     this.consultar(this.localizacaoConsultada, page, this.termoConsultado);
   }
 
+  protected tentarNovamente(): void {
+    if (this.pending() || !this.ultimaLocalizacaoTentada()) return;
+    this.consultar(this.ultimaLocalizacaoTentada(), this.ultimaPaginaTentada, this.ultimoTermoTentado);
+  }
+
   private consultar(location: string, page: number, keywords: string): void {
+    this.ultimaLocalizacaoTentada.set(location);
+    this.ultimoTermoTentado = keywords;
+    this.ultimaPaginaTentada = page;
     this.error.set('');
     this.provedorIndisponivel.set(false);
     this.pending.set(true);

@@ -1,5 +1,8 @@
 package br.com.protagoniza.oportunidade;
 
+import java.util.Set;
+import java.util.concurrent.ConcurrentHashMap;
+
 import jakarta.validation.constraints.Min;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.Size;
@@ -18,6 +21,7 @@ class ControladorOportunidades {
 
     private final ObjectProvider<FonteVagas> source;
     private final JdbcClient jdbc;
+    private final Set<Long> buscasEmAndamento = ConcurrentHashMap.newKeySet();
 
     ControladorOportunidades(ObjectProvider<FonteVagas> source, JdbcClient jdbc) {
         this.source = source;
@@ -33,14 +37,23 @@ class ControladorOportunidades {
         if (provider == null) {
             throw new ResponseStatusException(HttpStatus.SERVICE_UNAVAILABLE, "O provedor de vagas ainda não está configurado");
         }
-        String termo = (keywords != null && !keywords.isBlank())
-                ? keywords.strip()
-                : jdbc.sql("""
-                        SELECT profession.name FROM professional_profiles profile
-                        JOIN professions profession ON profession.id = profile.desired_profession_id
-                        WHERE profile.user_id = :userId
-                        """).param("userId", Long.parseLong(jwt.getSubject())).query(String.class).optional()
-                        .orElseThrow(() -> new ResponseStatusException(HttpStatus.CONFLICT, "Selecione a profissão desejada antes de buscar vagas"));
-        return provider.buscar(termo, location.strip(), page);
+        long userId = Long.parseLong(jwt.getSubject());
+        if (!buscasEmAndamento.add(userId)) {
+            throw new ResponseStatusException(HttpStatus.TOO_MANY_REQUESTS,
+                    "Já existe uma busca de vagas em andamento. Aguarde a conclusão antes de tentar novamente.");
+        }
+        try {
+            String termo = (keywords != null && !keywords.isBlank())
+                    ? keywords.strip()
+                    : jdbc.sql("""
+                            SELECT profession.name FROM professional_profiles profile
+                            JOIN professions profession ON profession.id = profile.desired_profession_id
+                            WHERE profile.user_id = :userId
+                            """).param("userId", userId).query(String.class).optional()
+                            .orElseThrow(() -> new ResponseStatusException(HttpStatus.CONFLICT, "Selecione a profissão desejada antes de buscar vagas"));
+            return provider.buscar(termo, location.strip(), page);
+        } finally {
+            buscasEmAndamento.remove(userId);
+        }
     }
 }

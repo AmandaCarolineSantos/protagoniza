@@ -2,13 +2,19 @@ package br.com.protagoniza.oportunidade;
 
 import java.util.List;
 import java.util.Optional;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.Executors;
+import java.util.concurrent.TimeUnit;
 
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.ObjectProvider;
+import org.springframework.http.HttpStatus;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.security.oauth2.jwt.Jwt;
+import org.springframework.web.server.ResponseStatusException;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatExceptionOfType;
 import static org.mockito.ArgumentMatchers.contains;
 import static org.mockito.Mockito.RETURNS_DEEP_STUBS;
 import static org.mockito.Mockito.mock;
@@ -46,5 +52,43 @@ class TesteControladorOportunidades {
 
         assertThat(new ControladorOportunidades(fontes, jdbc).buscar(jwt, "Recife", 1, "  Excel  ")).isEqualTo(retorno);
         verify(fonte).buscar("Excel", "Recife", 1);
+    }
+
+    @Test
+    void bloqueiaBuscaSimultaneaDaMesmaUsuariaELiberaAposConclusao() throws Exception {
+        var iniciou = new CountDownLatch(1);
+        var liberar = new CountDownLatch(1);
+        FonteVagas fonteLenta = (prof, loc, pag) -> {
+            iniciou.countDown();
+            try {
+                liberar.await(5, TimeUnit.SECONDS);
+            } catch (InterruptedException ignored) {
+                Thread.currentThread().interrupt();
+            }
+            return new FonteVagas.ResultadosBuscaVagas(1, List.of(), false);
+        };
+        @SuppressWarnings("unchecked")
+        ObjectProvider<FonteVagas> fontes = mock(ObjectProvider.class);
+        when(fontes.getIfAvailable()).thenReturn(fonteLenta);
+        var jdbc = mock(JdbcClient.class, RETURNS_DEEP_STUBS);
+        var controlador = new ControladorOportunidades(fontes, jdbc);
+        var jwt = Jwt.withTokenValue("teste").header("alg", "none").subject("99").build();
+
+        try (var pool = Executors.newSingleThreadExecutor()) {
+            var primeira = pool.submit(() -> controlador.buscar(jwt, "Recife", 1, "Dados"));
+            assertThat(iniciou.await(5, TimeUnit.SECONDS)).isTrue();
+
+            // Segunda busca simultanea da mesma usuaria -> 429 imediato
+            assertThatExceptionOfType(ResponseStatusException.class)
+                    .isThrownBy(() -> controlador.buscar(jwt, "Recife", 1, "Dados"))
+                    .extracting(ResponseStatusException::getStatusCode)
+                    .isEqualTo(HttpStatus.TOO_MANY_REQUESTS);
+
+            liberar.countDown();
+            assertThat(primeira.get(5, TimeUnit.SECONDS).reportedTotal()).isEqualTo(1);
+        }
+
+        // Apos conclusao, nova busca manual funciona normalmente
+        assertThat(controlador.buscar(jwt, "Recife", 1, "Dados").reportedTotal()).isEqualTo(1);
     }
 }

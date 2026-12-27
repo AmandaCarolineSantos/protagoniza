@@ -1,7 +1,11 @@
 package br.com.protagoniza.oportunidade;
 
+import java.net.InetSocketAddress;
 import java.net.SocketTimeoutException;
+import java.nio.charset.StandardCharsets;
+import java.util.concurrent.atomic.AtomicInteger;
 
+import com.sun.net.httpserver.HttpServer;
 import org.junit.jupiter.api.Test;
 import org.springframework.http.HttpMethod;
 import org.springframework.http.HttpStatus;
@@ -125,5 +129,50 @@ class TesteFonteVagasJooble {
         assertThat(source.buscar("Função de teste", "Cidade de teste", 1))
                 .isEqualTo(new FonteVagas.ResultadosBuscaVagas(0, java.util.List.of(), false));
         server.verify();
+    }
+
+    @Test
+    void respondeComSucessoDentroDoTimeoutEAbortaForaDoLimiteSemRetriesAutomaticos() throws Exception {
+        var chamadas = new AtomicInteger();
+        HttpServer http = HttpServer.create(new InetSocketAddress("127.0.0.1", 0), 0);
+        http.createContext("/api/chave-lenta", exchange -> {
+            int n = chamadas.incrementAndGet();
+            try {
+                Thread.sleep(n == 1 ? 150L : 450L);
+            } catch (InterruptedException ignored) {
+                Thread.currentThread().interrupt();
+            }
+            byte[] corpo = """
+                    {"totalCount":1,"jobs":[{"title":"Vaga lenta","link":"https://br.jooble.org/jdp/lenta"}]}
+                    """.getBytes(StandardCharsets.UTF_8);
+            exchange.getResponseHeaders().add("Content-Type", "application/json");
+            exchange.sendResponseHeaders(200, corpo.length);
+            try (var out = exchange.getResponseBody()) {
+                out.write(corpo);
+            }
+        });
+        http.start();
+        try {
+            String baseUrl = "http://127.0.0.1:" + http.getAddress().getPort();
+            // 1) Resposta lenta (150ms) DENTRO do limite (800ms) -> sucesso
+            var fonteDentro = new FonteVagasJooble(ConfiguracaoJooble.criarCliente(baseUrl, 1_000, 800), "chave-lenta");
+            var ok = fonteDentro.buscar("Analista", "Recife", 1);
+            assertThat(ok.items()).hasSize(1);
+            assertThat(ok.items().getFirst().title()).isEqualTo("Vaga lenta");
+
+            // 2) Resposta lenta (450ms) FORA do limite (150ms) -> 503 sem retry automatico
+            var fonteFora = new FonteVagasJooble(ConfiguracaoJooble.criarCliente(baseUrl, 1_000, 150), "chave-lenta");
+            assertThatExceptionOfType(ResponseStatusException.class)
+                    .isThrownBy(() -> fonteFora.buscar("Analista", "Recife", 1))
+                    .satisfies(erro -> {
+                        assertThat(erro.getStatusCode()).isEqualTo(HttpStatus.SERVICE_UNAVAILABLE);
+                        assertThat(erro.getReason()).contains("tempo limite");
+                        assertThat(erro.getMessage()).doesNotContain("chave-lenta");
+                    });
+            // Exatamente 2 chamadas no total (1 + 1, comprovando ausencia de retries automaticos)
+            assertThat(chamadas.get()).isEqualTo(2);
+        } finally {
+            http.stop(0);
+        }
     }
 }

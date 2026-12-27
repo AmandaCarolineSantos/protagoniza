@@ -19,14 +19,35 @@ import org.springframework.web.client.RestClient;
 @Conditional(ConfiguracaoJooble.ChaveConfigurada.class)
 class ConfiguracaoJooble {
 
+    static final int CONNECT_TIMEOUT_PADRAO_MS = 3_000;
+    static final int READ_TIMEOUT_PADRAO_MS = 10_000;
+    private static final int MIN_TIMEOUT_MS = 1_000;
+    private static final int MAX_CONNECT_TIMEOUT_MS = 10_000;
+    private static final int MAX_READ_TIMEOUT_MS = 15_000;
+
     @Bean
-    FonteVagas jooble(@Value("${JOOBLE_API_KEY}") String apiKey) {
-        var http = HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(3))
-                .followRedirects(HttpClient.Redirect.NEVER).build();
-        var requests = new JdkClientHttpRequestFactory(http);
-        requests.setReadTimeout(Duration.ofSeconds(5));
-        var client = RestClient.builder().baseUrl("https://br.jooble.org").requestFactory(requests).build();
+    FonteVagas jooble(
+            @Value("${JOOBLE_API_KEY}") String apiKey,
+            @Value("${PROTAGONIZA_JOOBLE_CONNECT_TIMEOUT_MS:3000}") int connectTimeoutMs,
+            @Value("${PROTAGONIZA_JOOBLE_READ_TIMEOUT_MS:10000}") int readTimeoutMs) {
+        int connectSegura = limitar(connectTimeoutMs, MIN_TIMEOUT_MS, MAX_CONNECT_TIMEOUT_MS);
+        int readSegura = limitar(readTimeoutMs, MIN_TIMEOUT_MS, MAX_READ_TIMEOUT_MS);
+        var client = criarCliente("https://br.jooble.org", connectSegura, readSegura);
         return new FonteVagasJooble(client, apiKey.strip());
+    }
+
+    static RestClient criarCliente(String baseUrl, int connectTimeoutMs, int readTimeoutMs) {
+        var http = HttpClient.newBuilder()
+                .connectTimeout(Duration.ofMillis(connectTimeoutMs))
+                .followRedirects(HttpClient.Redirect.NEVER)
+                .build();
+        var requests = new JdkClientHttpRequestFactory(http);
+        requests.setReadTimeout(Duration.ofMillis(readTimeoutMs));
+        return RestClient.builder().baseUrl(baseUrl).requestFactory(requests).build();
+    }
+
+    static int limitar(int valor, int minimo, int maximo) {
+        return Math.max(minimo, Math.min(maximo, valor));
     }
 
     static class ChaveConfigurada implements Condition {
