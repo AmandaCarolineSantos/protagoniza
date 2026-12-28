@@ -1,0 +1,12 @@
+instituicao,titulo,url,motivo_descarte
+Curso em Vídeo,Curso Grátis de Inteligência Artificial: Módulo 02,https://www.cursoemvideo.com/curso/curso-gratis-de-inteligencia-artificial-modulo-02/,Sem carga horária informada na página oficial
+Curso em Vídeo,WordPress + WooCommerce: Como criar uma loja virtual de sucesso,https://www.cursoemvideo.com/curso/curso-loja-online/,Sem carga horária informada na página oficial
+Curso em Vídeo,Como anunciar na Internet,https://www.cursoemvideo.com/curso/como-anunciar-na-internet/,Sem carga horária informada e fora do escopo prioritário de TI
+Curso em Vídeo,Jornada IA: Vibe Coding,https://www.cursoemvideo.com/curso/vibe-coding/,"Curso pago (R$ 299,90 / apoiador) e sem carga horária informada"
+Curso em Vídeo,Jornada IA: Engenharia de Prompt,https://www.cursoemvideo.com/curso/jornada-ia-engenharia-de-prompt/,"Curso pago (R$ 219,90 / apoiador) e sem carga horária informada"
+Fundação Bradesco,"Cursos legados de Python, Java, C#, SQL, Modelagem, Redes e Hardware",https://www.ev.org.br/cursos,Removidos do catálogo oficial atual (retornam HTTP 404 ou busca zerada nos 46 cursos ativos)
+Fundação Bradesco,Inteligência Artificial para Educadores / Estudantes / ONGs / Justiça / PMEs,https://www.ev.org.br/cursos/iaeduc,"Foco educacional/setorial não-técnico; priorizados cursos técnicos de programação, dados, cloud e segurança"
+EV.G,Learning with Python / Administration of Government Cloud Services (EN/ES),https://www.escolavirtual.gov.br/cursos,Idioma estrangeiro (en/es) com equivalente já disponível em pt-BR
+Udemy,Selenium e Java com Visual Studio Code,https://www.udemy.com/course/selenium-e-java-no-visual-studio-code/,"Metadado oficial inLanguage=pt-PT (português europeu), descartado pelo critério pt-BR"
+Udemy,Cypress eXpress / Javascript para QAs / Robot eXpress / vitrines pagas,https://www.udemy.com/pt/courses/free/,"Cursos pagos (R$ 24,90–R$ 79,90) exibidos em recomendações"
+PUCRS Online,31 cursos gratuitos da PUCRS (horas-aula),https://online.pucrs.br/cursos/formacao-gratuita,Mantidos fora do catálogo conforme decisão aprovada até confirmação oficial da equivalência de horas-aula em minutos

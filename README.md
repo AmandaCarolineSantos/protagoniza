@@ -18,7 +18,7 @@ Muitas mulheres enfrentam barreiras de informação e planejamento ao iniciar a 
 ## Principais funcionalidades
 
 - **Orientação profissional (24 perguntas × 4 alternativas):** salva automaticamente cada resposta e a etapa atual no PostgreSQL, retoma o preenchimento entre acessos, persiste o último resultado normalizado (`0 a 100`) nas 8 áreas com desempate determinístico (sem caráter de diagnóstico psicológico), permite revisar respostas com aviso de recálculo e reiniciar mediante confirmação explícita.
-- **Análise inteligente de currículo PDF e importação de experiências:** extrai texto localmente via Apache PDFBox (até 2 MiB e 10 páginas), reconhece as 165 competências e os **574 sinônimos aprovados** (`V17` + `V19`) filtrando menções negativas/futuras, estrutura experiências/formação/certificações/idiomas para revisão e importa experiências sem duplicidades, descartando o PDF original ao fim da análise.
+- **Análise inteligente de currículo PDF e importação de experiências:** extrai texto localmente via Apache PDFBox (até 2 MiB e 10 páginas), reconhece as **200 competências** e os **630 sinônimos aprovados** (`V17` + `V19` + `V20` + `V21`) filtrando menções negativas/futuras, estrutura experiências/formação/certificações/idiomas para revisão e importa experiências sem duplicidades, descartando o PDF original ao fim da análise.
 - **Meu currículo (criação e exportação em PDF):** reúne dados confirmados do perfil, experiências, formação acadêmica, certificações pessoais e idiomas (`V18`), oferece assistente determinístico de escrita (modelos editáveis para primeiro emprego, retorno ao mercado e transição de carreira), pré-visualização ao vivo e exportação A4 com texto selecionável via Apache PDFBox em 3 modelos (*Profissional / ATS*, *Moderno* e *Primeiro emprego*), sem armazenar PDFs gerados no servidor.
 - **Plano de desenvolvimento personalizado (para todas as 80 profissões):** compara as 5 competências exigidas pela profissão desejada com as competências confirmadas pela usuária, lista cursos gratuitos associados, estima o tempo de estudo (sem duplicar cursos repetidos e sem contabilizar carga desconhecida como zero) e gera metas de forma idempotente — inclusive para competências sem cursos cadastrados.
 - **Catálogo de cursos gratuitos:** filtra por competência, diferencia acesso gratuito de situação do certificado (`GRATUITO`, `PAGO`, `NAO_OFERECE`, `NAO_INFORMADO`) e exibe prazos de inscrição quando aplicável.
@@ -28,21 +28,23 @@ Muitas mulheres enfrentam barreiras de informação e planejamento ao iniciar a 
 
 ---
 
-## Quantitativos reais do catálogo (`V9`–`V14`)
+## Quantitativos reais do catálogo (`V9`–`V21`)
 
 | Item do catálogo | Quantidade |
 | --- | ---: |
 | Áreas profissionais | 8 |
 | Profissões | 80 (10 por área) |
-| Competências distintas | 165 |
+| Competências distintas | 200 (165 essenciais + 35 tecnologias de TI independentes) |
+| Sinônimos aprovados | 630 |
 | Associações profissão–competência | 400 (exatamente 5 por profissão) |
 | Perguntas vocacionais ativas | 24 |
 | Alternativas ativas | 96 (4 por pergunta) |
 | Associações de pontuação (`0` a `3`) | 192 |
-| Cursos gratuitos cadastrados | 150 (Fundação Bradesco: 30, Udemy: 29, IFRS: 28, EV.G: 25, Santander Open Academy: 20, Sebrae: 18) |
-| Associações curso–competência | 367 (146 competências com curso — 88,5%; 19 sem curso) |
+| Cursos gratuitos cadastrados | 220 (Udemy: 54, EV.G: 48, Fundação Bradesco: 30, IFRS: 28, Curso em Vídeo: 22, Santander Open Academy: 20, Sebrae: 18) |
+| Instituições de ensino | 7 |
+| Associações curso–competência | 593 (182 competências com curso — 91,0%; 18 sem curso) |
 
-> **Cursos cadastrados × ofertas disponíveis:** dos 150 cursos gratuitos cadastrados (6 instituições), 28 pertencem à turma **IFRS 2026B** (inscrições até **31/12/2026**) e 20 ao **Santander Open Academy** (inscrições até **31/03/2027** ou **30/06/2027**), registrados em `enrollment_deadline`. Após o encerramento das 28 ofertas do IFRS em 31/12/2026, permanecem **122 ofertas abertas** cobrindo **129/165 competências (78,2%)**. As condições das ofertas externas podem mudar e devem ser confirmadas na instituição de origem.
+> **Cursos cadastrados × ofertas disponíveis:** dos **220 cursos gratuitos cadastrados** (7 instituições), **172** são ofertas contínuas sem prazo de encerramento, **28** pertencem à turma **IFRS 2026B** (inscrições até **31/12/2026**) e **20** ao **Santander Open Academy** (inscrições até **31/03/2027** ou **30/06/2027**), registrados em `enrollment_deadline`. Após o encerramento das 28 ofertas do IFRS em 31/12/2026, permanecem **192 ofertas abertas** cobrindo **167/200 competências (83,5%)**, incluindo **100% das 40 competências essenciais de TI** e **100% das 35 novas tecnologias de TI**. Veja a auditoria de disponibilidade e política de desativação não destrutiva em [docs/disponibilidade-ofertas-cursos.md](docs/disponibilidade-ofertas-cursos.md).
 
 ---
 
@@ -61,7 +63,7 @@ Muitas mulheres enfrentam barreiras de informação e planejamento ao iniciar a 
 ## Stack tecnológica e arquitetura
 
 - **Frontend:** Angular 21 (standalone components, signals, lazy routes), TypeScript, Vitest, Nginx não privilegiado.
-- **Backend:** Java 21, Spring Boot, Spring MVC, Spring Security (JWT + PBKDF2-HMAC-SHA256), Spring Data JPA + `JdbcClient`, Apache PDFBox, Flyway (`V1`–`V19`).
+- **Backend:** Java 21, Spring Boot, Spring MVC, Spring Security (JWT + PBKDF2-HMAC-SHA256), Spring Data JPA + `JdbcClient`, Apache PDFBox, Flyway (`V1`–`V21`).
 - **Banco e infraestrutura:** PostgreSQL 17, Docker e Docker Compose, Testcontainers, scripts operacionais e de importação em Python 3 (stdlib).
 
 Documentação detalhada:
