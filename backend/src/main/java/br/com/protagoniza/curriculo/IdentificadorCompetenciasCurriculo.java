@@ -14,7 +14,7 @@ final class IdentificadorCompetenciasCurriculo {
 
     private static final Pattern DIACRITICS = Pattern.compile("\\p{M}+");
     private static final Pattern QUEBRA_HIFENIZADA = Pattern.compile("(\\p{L})-\\s*[\\r\\n]+\\s*(\\p{L})");
-    private static final Pattern SEPARADOR_CLAUSULA = Pattern.compile("[\\r\\n.;!?•▪◦]+|\\s+[-–—]\\s+");
+    private static final Pattern SEPARADOR_CLAUSULA = Pattern.compile("[\\r\\n;!?•▪◦]+|\\.(?!\\p{L}|\\p{N})|\\s+[-–—]\\s+");
     private static final Pattern TOKEN = Pattern.compile("\\.?[\\p{L}\\p{N}]+(?:\\.[\\p{L}\\p{N}]+)*(?:\\+\\+|#)?");
 
     private static final List<Pattern> PADROES_NEGACAO_OU_FUTURO = List.of(
