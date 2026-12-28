@@ -214,7 +214,7 @@ class TesteHttpPersistenciaOrientacao {
         assertThat(jdbc.sql("SELECT COUNT(*) FROM guidance_questions WHERE active").query(Integer.class).single()).isEqualTo(24);
         assertThat(jdbc.sql("SELECT COUNT(*) FROM guidance_options").query(Integer.class).single()).isEqualTo(96);
         assertThat(jdbc.sql("SELECT COUNT(*) FROM professions").query(Integer.class).single()).isEqualTo(80);
-        assertThat(jdbc.sql("SELECT COUNT(*) FROM courses").query(Integer.class).single()).isEqualTo(150);
+        assertThat(jdbc.sql("SELECT COUNT(*) FROM courses").query(Integer.class).single()).isEqualTo(220);
     }
 
     @Test

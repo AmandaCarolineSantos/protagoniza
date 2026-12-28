@@ -87,11 +87,17 @@ class TesteHttpCurriculoEFormacao {
 
         assertThat(areas).isEqualTo(8);
         assertThat(professions).isEqualTo(80);
-        assertThat(skills).isEqualTo(165);
-        assertThat(synonyms).isEqualTo(574);
-        assertThat(covered).isEqualTo(165);
-        assertThat(cursos).isEqualTo(150);
+        assertThat(skills).isEqualTo(200);
+        assertThat(synonyms).isEqualTo(630);
+        assertThat(covered).isEqualTo(200);
+        assertThat(cursos).isEqualTo(220);
         assertThat(links).isEqualTo(400);
+        assertThat(jdbc.sql("SELECT COUNT(*) FROM course_skills").query(Long.class).single()).isEqualTo(593);
+        assertThat(jdbc.sql("SELECT COUNT(DISTINCT institution) FROM courses").query(Long.class).single()).isEqualTo(7);
+        assertThat(jdbc.sql("""
+                SELECT COUNT(*) FROM skill_synonyms ss JOIN skills s ON s.id = ss.skill_id
+                WHERE s.name = 'JavaScript' AND ss.name = 'TypeScript'
+                """).query(Long.class).single()).isZero();
         assertThat(ambiguosV17).isZero();
         assertThat(removidosV19).isZero();
         assertThat(apoioRotinas).isEqualTo(1);
@@ -302,7 +308,116 @@ class TesteHttpCurriculoEFormacao {
         assertThat(jdbc.sql("SELECT COUNT(*) FROM personal_certifications WHERE profile_id = :id").param("id", profileIdA).query(Long.class).single()).isZero();
         assertThat(jdbc.sql("SELECT COUNT(*) FROM user_languages WHERE profile_id = :id").param("id", profileIdA).query(Long.class).single()).isZero();
         assertThat(jdbc.sql("SELECT COUNT(*) FROM resume_configs WHERE profile_id = :id").param("id", profileIdA).query(Long.class).single()).isZero();
-        assertThat(jdbc.sql("SELECT COUNT(*) FROM skills").query(Long.class).single()).isEqualTo(165);
+        assertThat(jdbc.sql("SELECT COUNT(*) FROM skills").query(Long.class).single()).isEqualTo(200);
+    }
+
+    @Test
+    void reconheceNovasTecnologiasTiSemFalsosPositivosFiltraCursoEmVideoEPreservaPlanoDeCincoCompetencias() throws Exception {
+        String token = cadastrarEEntrar("ti-v20-" + UUID.randomUUID() + "@example.test", "Carla Desenvolvedora");
+
+        // 1. Curriculo com Java + TypeScript e novas tecnologias de TI (V21: TypeScript nao gera JavaScript; URLs github.com nao geram GitHub/Git)
+        byte[] pdfTi = criarPdfSintetico(List.of(
+                "Carla Desenvolvedora",
+                "carla@example.test | github.com/carladev",
+                "Resumo profissional",
+                "Experiencia pratica com Java, Spring Boot, TypeScript, PostgreSQL, Docker, Kubernetes, Linux, CI/CD e Playwright.",
+                "Tambem atuo com Angular, C++ e Pandas para analise de dados."
+        ));
+        MvcResult resTi = mvc.perform(multipart("/api/v1/resumes/analyze")
+                        .file(new MockMultipartFile("file", "ti-v20.pdf", MediaType.APPLICATION_PDF_VALUE, pdfTi))
+                        .header(HttpHeaders.AUTHORIZATION, "Bearer " + token))
+                .andExpect(status().isOk())
+                .andReturn();
+        List<String> detectadas = json.readTree(resTi.getResponse().getContentAsString())
+                .get("skills").valueStream().map(n -> n.get("name").asString()).toList();
+
+        assertThat(detectadas).contains(
+                "Java", "Spring Boot", "TypeScript",
+                "PostgreSQL", "Docker", "Kubernetes", "Linux", "CI/CD", "Playwright",
+                "Angular", "C++", "Pandas"
+        );
+        assertThat(detectadas).doesNotContain(
+                "JavaScript", "Git", "GitHub", "C#", "Linguagem C", "React", "Vue.js", "MongoDB"
+        );
+
+        // 1b. Regressao: Node.js, Vue.js e .NET reconhecidos corretamente (preservando pontuacao interna)
+        byte[] pdfDotTech = criarPdfSintetico(List.of(
+                "Diana Fullstack",
+                "diana@example.test | https://github.com/dianadev",
+                "Resumo profissional",
+                "Experiencia com Node.js, Vue.js e .NET em sistemas web."
+        ));
+        MvcResult resDotTech = mvc.perform(multipart("/api/v1/resumes/analyze")
+                        .file(new MockMultipartFile("file", "dot-tech.pdf", MediaType.APPLICATION_PDF_VALUE, pdfDotTech))
+                        .header(HttpHeaders.AUTHORIZATION, "Bearer " + token))
+                .andExpect(status().isOk())
+                .andReturn();
+        List<String> detectadasDotTech = json.readTree(resDotTech.getResponse().getContentAsString())
+                .get("skills").valueStream().map(n -> n.get("name").asString()).toList();
+        assertThat(detectadasDotTech).contains("Node.js", "Vue.js", ".NET");
+        assertThat(detectadasDotTech).doesNotContain("GitHub", "Git", "Java", "TypeScript");
+
+        // 1c. Regressao: JavaScript isolado nao gera automaticamente Java nem TypeScript
+        byte[] pdfJs = criarPdfSintetico(List.of(
+                "Bruna Frontend",
+                "bruna@example.test | https://github.com/brunafront",
+                "Resumo profissional",
+                "Atuacao com JavaScript e HTML e CSS em projetos web."
+        ));
+        MvcResult resJs = mvc.perform(multipart("/api/v1/resumes/analyze")
+                        .file(new MockMultipartFile("file", "js-only.pdf", MediaType.APPLICATION_PDF_VALUE, pdfJs))
+                        .header(HttpHeaders.AUTHORIZATION, "Bearer " + token))
+                .andExpect(status().isOk())
+                .andReturn();
+        List<String> detectadasJs = json.readTree(resJs.getResponse().getContentAsString())
+                .get("skills").valueStream().map(n -> n.get("name").asString()).toList();
+        assertThat(detectadasJs).contains("JavaScript");
+        assertThat(detectadasJs).doesNotContain("Java", "TypeScript", "GitHub", "Git");
+
+        // 2. Filtro de cursos pela nova 7a instituicao (Curso em Video) e nova competencia (Java)
+        MvcResult instRes = mvc.perform(get("/api/v1/courses/institutions")
+                        .header(HttpHeaders.AUTHORIZATION, "Bearer " + token))
+                .andExpect(status().isOk())
+                .andReturn();
+        List<String> instituicoes = json.readTree(instRes.getResponse().getContentAsString())
+                .get("items").valueStream().map(JsonNode::asString).toList();
+        assertThat(instituicoes).hasSize(7).contains("Curso em Vídeo");
+
+        long javaSkillId = jdbc.sql("SELECT id FROM skills WHERE name = 'Java'").query(Long.class).single();
+        MvcResult cursosJava = mvc.perform(get("/api/v1/courses")
+                        .param("skillId", String.valueOf(javaSkillId))
+                        .param("institution", "Curso em Vídeo")
+                        .header(HttpHeaders.AUTHORIZATION, "Bearer " + token))
+                .andExpect(status().isOk())
+                .andReturn();
+        JsonNode itensJava = json.readTree(cursosJava.getResponse().getContentAsString()).get("items");
+        assertThat(itensJava.size()).isGreaterThanOrEqualTo(2);
+        assertThat(itensJava.get(0).get("certificateType").asString()).isEqualTo("PAGO");
+
+        // 3. Preservacao da regra de 5 competencias essenciais por profissao (Desenvolvedora Back-end)
+        long backendProfId = jdbc.sql("SELECT id FROM professions WHERE name = 'Desenvolvedora Back-end'")
+                .query(Long.class).single();
+        long tiAreaId = jdbc.sql("SELECT id FROM career_areas WHERE name = 'Tecnologia da Informação'")
+                .query(Long.class).single();
+        mvc.perform(put("/api/v1/profile/me")
+                        .header(HttpHeaders.AUTHORIZATION, "Bearer " + token)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(json.writeValueAsString(Map.of(
+                                "name", "Carla Desenvolvedora",
+                                "employmentSituation", "CAREER_TRANSITION",
+                                "desiredAreaId", tiAreaId,
+                                "desiredProfessionId", backendProfId,
+                                "weeklyLearningHours", 8
+                        ))))
+                .andExpect(status().isOk());
+
+        MvcResult preview = mvc.perform(get("/api/v1/plans/preview")
+                        .header(HttpHeaders.AUTHORIZATION, "Bearer " + token))
+                .andExpect(status().isOk())
+                .andReturn();
+        JsonNode previewJson = json.readTree(preview.getResponse().getContentAsString());
+        assertThat(previewJson.get("missingSkills").size()).isEqualTo(5);
+        assertThat(previewJson.get("courses").size()).isGreaterThanOrEqualTo(5);
     }
 
     private String cadastrarEEntrar(String email, String nome) throws Exception {

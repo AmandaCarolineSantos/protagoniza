@@ -50,8 +50,8 @@ class TesteEsquemaPostgres {
                        (SELECT count(*) FROM privacidade_v10_teste.skills) AS competencias,
                        (SELECT count(*) FROM privacidade_v10_teste.guidance_questions) AS perguntas,
                        (SELECT count(*) FROM privacidade_v10_teste.courses) AS cursos
-                """)).containsEntry("profissoes", 80L).containsEntry("competencias", 165L)
-                .containsEntry("perguntas", 24L).containsEntry("cursos", 150L);
+                """)).containsEntry("profissoes", 80L).containsEntry("competencias", 200L)
+                .containsEntry("perguntas", 24L).containsEntry("cursos", 220L);
     }
 
     @Test
@@ -76,7 +76,7 @@ class TesteEsquemaPostgres {
         assertThat(jdbc.queryForObject("SELECT count(*) FROM courses WHERE enrollment_deadline IS NOT NULL", Long.class))
                 .isEqualTo(48L);
         assertThat(jdbc.queryForObject("SELECT count(*) FROM courses WHERE enrollment_deadline IS NULL", Long.class))
-                .isEqualTo(102L);
+                .isEqualTo(172L);
     }
 
     @Test
@@ -94,7 +94,7 @@ class TesteEsquemaPostgres {
 
     @Test
     void carregaCatalogoDefinitivoV9ComQuantitativosIntegros() {
-        assertThat(jdbc.queryForObject("SELECT count(*) FROM skills", Long.class)).isEqualTo(165L);
+        assertThat(jdbc.queryForObject("SELECT count(*) FROM skills", Long.class)).isEqualTo(200L);
         assertThat(jdbc.queryForObject("SELECT count(*) FROM profession_skills", Long.class)).isEqualTo(400L);
         var porProfissao = jdbc.queryForList("""
                 SELECT count(ps.skill_id) FROM professions p
@@ -107,23 +107,24 @@ class TesteEsquemaPostgres {
                 JOIN guidance_questions q ON q.id = o.question_id WHERE q.active
                 """, Long.class)).isEqualTo(96L);
         assertThat(jdbc.queryForObject("SELECT count(*) FROM guidance_option_weights", Long.class)).isEqualTo(192L);
-        assertThat(jdbc.queryForObject("SELECT count(DISTINCT institution) FROM courses WHERE is_free IS TRUE", Long.class)).isEqualTo(6L);
-        assertThat(jdbc.queryForObject("SELECT count(*) FROM courses WHERE is_free IS TRUE", Long.class)).isEqualTo(150L);
-        assertThat(jdbc.queryForObject("SELECT count(*) FROM course_skills", Long.class)).isEqualTo(367L);
-        assertThat(jdbc.queryForObject("SELECT count(DISTINCT skill_id) FROM course_skills", Long.class)).isEqualTo(146L);
+        assertThat(jdbc.queryForObject("SELECT count(DISTINCT institution) FROM courses WHERE is_free IS TRUE", Long.class)).isEqualTo(7L);
+        assertThat(jdbc.queryForObject("SELECT count(*) FROM courses WHERE is_free IS TRUE", Long.class)).isEqualTo(220L);
+        assertThat(jdbc.queryForObject("SELECT count(*) FROM course_skills", Long.class)).isEqualTo(593L);
+        assertThat(jdbc.queryForObject("SELECT count(DISTINCT skill_id) FROM course_skills", Long.class)).isEqualTo(182L);
         assertThat(jdbc.queryForObject("""
                 SELECT count(*) FROM skills s
                 WHERE NOT EXISTS (SELECT 1 FROM course_skills cs WHERE cs.skill_id = s.id)
-                """, Long.class)).isEqualTo(19L);
-        // Metadados V13/V14: 71 cursos anteriores mantêm language/last_verified_at nulos; 79 novos têm pt-BR e 2026-12-22.
+                """, Long.class)).isEqualTo(18L);
+        // Metadados V13/V14/V20: 71 cursos anteriores mantêm language/last_verified_at nulos; 79 da V14 têm 2026-12-22; 70 da V20 têm 2026-12-28.
         assertThat(jdbc.queryForObject("SELECT count(*) FROM courses WHERE language IS NULL AND last_verified_at IS NULL", Long.class)).isEqualTo(71L);
         assertThat(jdbc.queryForObject("SELECT count(*) FROM courses WHERE language = 'pt-BR' AND last_verified_at = DATE '2026-12-22'", Long.class)).isEqualTo(79L);
+        assertThat(jdbc.queryForObject("SELECT count(*) FROM courses WHERE language = 'pt-BR' AND last_verified_at = DATE '2026-12-28'", Long.class)).isEqualTo(70L);
         // Cobertura após o encerramento das 28 ofertas IFRS 2026B em 31/12/2026:
         assertThat(jdbc.queryForObject("""
                 SELECT count(DISTINCT cs.skill_id) FROM course_skills cs
                 JOIN courses c ON c.id = cs.course_id
                 WHERE c.is_free IS TRUE AND (c.enrollment_deadline IS NULL OR c.enrollment_deadline >= DATE '2027-01-01')
-                """, Long.class)).isEqualTo(129L);
+                """, Long.class)).isEqualTo(167L);
     }
 
     @Test

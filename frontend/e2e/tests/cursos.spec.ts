@@ -1,6 +1,7 @@
 import { expect, test } from '../fixtures/protagoniza.fixture';
 
-const SEIS_INSTITUICOES = [
+const SETE_INSTITUICOES = [
+  'Curso em Vídeo',
   'Escola Virtual de Governo (EV.G)',
   'Fundação Bradesco',
   'IFRS',
@@ -9,8 +10,8 @@ const SEIS_INSTITUICOES = [
   'Udemy',
 ];
 
-test.describe('Catálogo de cursos gratuitos — 6 instituições, filtros, metadados e links', () => {
-  test('lista as 6 instituições aprovadas, aplica filtros individuais/combinados e limpa filtros', async ({
+test.describe('Catálogo de cursos gratuitos — 7 instituições, filtros, metadados e links', () => {
+  test('lista as 7 instituições aprovadas, aplica filtros individuais/combinados e limpa filtros', async ({
     page,
     contaAutenticada,
   }) => {
@@ -21,18 +22,25 @@ test.describe('Catálogo de cursos gratuitos — 6 instituições, filtros, meta
       page.getByText(/condições das ofertas externas podem mudar/i),
     ).toBeVisible();
 
-    // Aguarda carregamento assíncrono das 6 instituições (+ opção "Todas as instituições")
-    await expect(page.locator('#filtro-instituicao option')).toHaveCount(7);
+    // Aguarda carregamento assíncrono das 7 instituições (+ opção "Todas as instituições")
+    await expect(page.locator('#filtro-instituicao option')).toHaveCount(8);
     const opcoesInst = await page
       .locator('#filtro-instituicao option')
       .allTextContents();
-    for (const inst of SEIS_INSTITUICOES) {
+    for (const inst of SETE_INSTITUICOES) {
       const chave = inst.includes('EV.G') ? 'ev.g' : inst.toLowerCase().split(' ')[0];
       expect(
         opcoesInst.some((o) => o.toLowerCase().includes(chave)),
         `Instituição esperada no filtro: ${inst} (opções: ${opcoesInst.join(', ')})`,
       ).toBe(true);
     }
+
+    // Filtra por Curso em Vídeo (7ª instituição, acesso gratuito com certificado pago)
+    await page.getByLabel('Instituição').selectOption({ label: 'Curso em Vídeo' });
+    await page.getByRole('button', { name: 'Aplicar filtros' }).click();
+    await expect(page.locator('app-cartao-curso').first()).toBeVisible();
+    await expect(page.locator('app-cartao-curso').first()).toContainText('Curso em Vídeo');
+    await expect(page.locator('app-cartao-curso').first()).toContainText(/Certificado pago/i);
 
     // Filtra por Udemy (cursos gratuitos sem certificado)
     await page.getByLabel('Instituição').selectOption({ label: 'Udemy' });

@@ -91,7 +91,7 @@ class TesteRollbackMigracoesV15V16 {
                 assertThat(rsMeta.getInt(1)).isEqualTo(1);
                 var rsCursos = st.executeQuery("SELECT COUNT(*) FROM courses");
                 rsCursos.next();
-                assertThat(rsCursos.getInt(1)).isEqualTo(150);
+                assertThat(rsCursos.getInt(1)).isEqualTo(220);
                 var rsPerguntas = st.executeQuery("SELECT COUNT(*) FROM guidance_questions WHERE active");
                 rsPerguntas.next();
                 assertThat(rsPerguntas.getInt(1)).isEqualTo(24);
