@@ -63,7 +63,7 @@ Muitas mulheres enfrentam barreiras de informação e planejamento ao iniciar a 
 ## Stack tecnológica e arquitetura
 
 - **Frontend:** Angular 21 (standalone components, signals, lazy routes), TypeScript, Vitest, Nginx não privilegiado.
-- **Backend:** Java 21, Spring Boot, Spring MVC, Spring Security (JWT + PBKDF2-HMAC-SHA256), Spring Data JPA + `JdbcClient`, Apache PDFBox, Flyway (`V1`–`V21`).
+- **Backend:** Java 21, Spring Boot, Spring MVC, Spring Security (JWT + PBKDF2-HMAC-SHA256), Spring Data JPA + `JdbcClient`, Apache PDFBox, Flyway (`V1`–`V22`).
 - **Banco e infraestrutura:** PostgreSQL 17, Docker e Docker Compose, Testcontainers, scripts operacionais e de importação em Python 3 (stdlib).
 
 Documentação detalhada:
