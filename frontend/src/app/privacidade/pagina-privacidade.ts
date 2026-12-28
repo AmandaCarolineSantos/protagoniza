@@ -19,8 +19,7 @@ import { Component } from '@angular/core';
           Protagoniza.
         </p>
         <p>
-          <strong>Canal de atendimento:</strong>
-          <a href="mailto:protagoniza.carreiras@gmail.com">protagoniza.carreiras&#64;gmail.com</a>
+          <strong>Canal de atendimento:</strong>&#32;<a href="mailto:protagoniza.carreiras@gmail.com">protagoniza.carreiras&#64;gmail.com</a>
         </p>
         <p>
           O cadastro aberto ao público será liberado somente após a validação das pendências
