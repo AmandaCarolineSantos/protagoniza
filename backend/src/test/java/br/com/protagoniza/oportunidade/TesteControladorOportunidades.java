@@ -35,7 +35,9 @@ class TesteControladorOportunidades {
         when(fonte.buscar("Profissão de teste", "Cidade de teste", 2)).thenReturn(retorno);
         var jwt = Jwt.withTokenValue("teste").header("alg", "none").subject("42").build();
 
-        assertThat(new ControladorOportunidades(fontes, jdbc).buscar(jwt, "  Cidade de teste  ", 2, null)).isEqualTo(retorno);
+        var cota = mock(ServicoCotaJooble.class);
+        assertThat(new ControladorOportunidades(fontes, jdbc, cota).buscar(jwt, "  Cidade de teste  ", 2, null)).isEqualTo(retorno);
+        verify(cota).reservarConsulta(42L);
         verify(fonte).buscar("Profissão de teste", "Cidade de teste", 2);
     }
 
@@ -50,7 +52,9 @@ class TesteControladorOportunidades {
         when(fonte.buscar("Excel", "Recife", 1)).thenReturn(retorno);
         var jwt = Jwt.withTokenValue("teste").header("alg", "none").subject("42").build();
 
-        assertThat(new ControladorOportunidades(fontes, jdbc).buscar(jwt, "Recife", 1, "  Excel  ")).isEqualTo(retorno);
+        var cota = mock(ServicoCotaJooble.class);
+        assertThat(new ControladorOportunidades(fontes, jdbc, cota).buscar(jwt, "Recife", 1, "  Excel  ")).isEqualTo(retorno);
+        verify(cota).reservarConsulta(42L);
         verify(fonte).buscar("Excel", "Recife", 1);
     }
 
@@ -71,7 +75,8 @@ class TesteControladorOportunidades {
         ObjectProvider<FonteVagas> fontes = mock(ObjectProvider.class);
         when(fontes.getIfAvailable()).thenReturn(fonteLenta);
         var jdbc = mock(JdbcClient.class, RETURNS_DEEP_STUBS);
-        var controlador = new ControladorOportunidades(fontes, jdbc);
+        var cota = mock(ServicoCotaJooble.class);
+        var controlador = new ControladorOportunidades(fontes, jdbc, cota);
         var jwt = Jwt.withTokenValue("teste").header("alg", "none").subject("99").build();
 
         try (var pool = Executors.newSingleThreadExecutor()) {

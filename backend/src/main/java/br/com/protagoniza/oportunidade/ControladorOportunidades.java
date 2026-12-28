@@ -21,11 +21,13 @@ class ControladorOportunidades {
 
     private final ObjectProvider<FonteVagas> source;
     private final JdbcClient jdbc;
+    private final ServicoCotaJooble cota;
     private final Set<Long> buscasEmAndamento = ConcurrentHashMap.newKeySet();
 
-    ControladorOportunidades(ObjectProvider<FonteVagas> source, JdbcClient jdbc) {
+    ControladorOportunidades(ObjectProvider<FonteVagas> source, JdbcClient jdbc, ServicoCotaJooble cota) {
         this.source = source;
         this.jdbc = jdbc;
+        this.cota = cota;
     }
 
     @GetMapping("/api/v1/opportunities")
@@ -51,6 +53,7 @@ class ControladorOportunidades {
                             WHERE profile.user_id = :userId
                             """).param("userId", userId).query(String.class).optional()
                             .orElseThrow(() -> new ResponseStatusException(HttpStatus.CONFLICT, "Selecione a profissão desejada antes de buscar vagas"));
+            cota.reservarConsulta(userId);
             return provider.buscar(termo, location.strip(), page);
         } finally {
             buscasEmAndamento.remove(userId);

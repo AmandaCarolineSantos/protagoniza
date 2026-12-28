@@ -42,6 +42,8 @@ class TesteHttpOportunidades {
     private JdbcClient jdbc;
     @MockitoBean
     private FonteVagas fonte;
+    @MockitoBean
+    private ServicoCotaJooble cota;
 
     @BeforeEach
     void autenticarContaDeTeste() {
