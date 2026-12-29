@@ -8,12 +8,17 @@ test.describe('Privacidade e exclusão de conta', () => {
     void errosPagina;
     await page.goto('/privacidade');
     await expect(page.getByRole('heading', { name: 'Aviso de privacidade' })).toBeVisible();
-    await expect(page.getByText(/Amanda Caroline Sá da Silva Santos/)).toBeVisible();
+    await expect(page.getByText(/Amanda Sá/)).toBeVisible();
+    await expect(page.getByText(/Versão para revisão/i)).toHaveCount(0);
 
     const linksEmail = page.locator('a[href="mailto:protagoniza.carreiras@gmail.com"]');
-    expect(await linksEmail.count()).toBeGreaterThanOrEqual(1);
+    expect(await linksEmail.count()).toBeGreaterThanOrEqual(2);
     await expect(linksEmail.first()).toHaveText('protagoniza.carreiras@gmail.com');
 
+    await expect(page.getByText(/integração REST da Jooble está\s+ativa/i)).toBeVisible();
+    await expect(
+      page.getByRole('heading', { name: 'Serviços externos e transferência internacional de dados' }),
+    ).toBeVisible();
     await expect(page.getByText(/30 dias/).first()).toBeVisible();
     await expect(page.getByText(/7 dias/)).toBeVisible();
     await expect(page.getByText(/não constitui declaração de conformidade jurídica integral/i)).toBeVisible();

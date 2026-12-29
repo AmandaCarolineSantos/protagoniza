@@ -171,11 +171,13 @@ describe('Rotas e sessão', () => {
     expect(TestBed.inject(Router).url).toBe('/');
   });
 
-  it('oferece aviso de privacidade público para avaliação antes da publicação', async () => {
+  it('oferece aviso de privacidade público definitivo com identificação pública e canal oficial', async () => {
     const harness = await RouterTestingHarness.create('/privacidade');
     expect(harness.routeNativeElement?.querySelector('h1')?.textContent).toBe('Aviso de privacidade');
+    expect(harness.routeNativeElement?.textContent).toContain('Amanda Sá');
     expect(harness.routeNativeElement?.textContent).toContain('não é armazenado permanentemente');
-    expect(harness.routeNativeElement?.textContent).toContain('Versão para revisão');
+    expect(harness.routeNativeElement?.textContent).toContain('integração REST da Jooble está');
+    expect(harness.routeNativeElement?.textContent).not.toContain('Versão para revisão');
     expect(
       harness.routeNativeElement?.querySelector('a[href="mailto:protagoniza.carreiras@gmail.com"]')
         ?.textContent,
