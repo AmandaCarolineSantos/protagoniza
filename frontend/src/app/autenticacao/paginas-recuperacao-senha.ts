@@ -112,7 +112,7 @@ export class PaginaRecuperarSenha {
                 required
               />
               <small id="nova-senha-ajuda" class="texto-suave"
-                >Use entre 15 e 128 caracteres.</small
+                >Use entre 12 e 128 caracteres.</small
               >
             </div>
             <div class="campo">
@@ -168,8 +168,8 @@ export class PaginaRedefinirSenha {
     const { senha, confirmacao } = this.form.getRawValue();
     const normalizada = senha.normalize('NFC');
     const tamanho = [...normalizada].length;
-    if (!normalizada.trim() || tamanho < 15 || tamanho > 128) {
-      this.erro.set('Use uma senha de 15 a 128 caracteres.');
+    if (!normalizada.trim() || tamanho < 12 || tamanho > 128) {
+      this.erro.set('Use entre 12 e 128 caracteres.');
       return;
     }
     if (normalizada !== confirmacao.normalize('NFC')) {
@@ -195,7 +195,11 @@ export class PaginaRedefinirSenha {
         },
         error: (erro: HttpErrorResponse) => {
           if (erro.status === 400) {
-            this.linkValido.set(false);
+            if (typeof erro.error?.detail === 'string' && erro.error.detail.includes('12 e 128')) {
+              this.erro.set(erro.error.detail);
+            } else {
+              this.linkValido.set(false);
+            }
           } else {
             this.erro.set('Não foi possível redefinir a senha. Tente novamente.');
           }

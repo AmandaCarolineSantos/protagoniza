@@ -1,6 +1,6 @@
 import { Component, DestroyRef, inject, signal } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
-import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
+import { AbstractControl, FormBuilder, ReactiveFormsModule, ValidationErrors, Validators } from '@angular/forms';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { HttpErrorResponse } from '@angular/common/http';
 import { finalize } from 'rxjs';
@@ -65,7 +65,7 @@ import { Sessao, destinoInternoSeguro } from './session';
               <input
                 id="password"
                 [type]="senhaVisivel() ? 'text' : 'password'"
-                [maxlength]="registration ? 128 : 256"
+                maxlength="256"
                 formControlName="password"
                 [autocomplete]="registration ? 'new-password' : 'current-password'"
                 [attr.aria-describedby]="registration ? 'password-rules' : null"
@@ -82,7 +82,7 @@ import { Sessao, destinoInternoSeguro } from './session';
               </button>
             </div>
             @if (registration) {
-              <small id="password-rules" class="texto-suave">Use entre 15 e 128 caracteres.</small>
+              <small id="password-rules" class="texto-suave">Use entre 12 e 128 caracteres.</small>
             }
           </div>
           @if (!registration) {
@@ -135,10 +135,21 @@ export class PaginaAutenticacao {
     password: [
       '',
       this.registration
-        ? [Validators.required, Validators.minLength(15), Validators.maxLength(128)]
+        ? [Validators.required, PaginaAutenticacao.validarTamanhoNovaSenha]
         : [Validators.required, Validators.maxLength(256)],
     ],
   });
+
+  private static validarTamanhoNovaSenha(control: AbstractControl<string>): ValidationErrors | null {
+    const valor = control.value ?? '';
+    if (!valor) return null;
+    const normalizada = valor.normalize('NFC');
+    const tamanho = [...normalizada].length;
+    if (!normalizada.trim() || tamanho < 12 || tamanho > 128) {
+      return { tamanhoSenha: true };
+    }
+    return null;
+  }
 
   protected alternarSenha(): void {
     this.senhaVisivel.update((visivel) => !visivel);
@@ -148,7 +159,16 @@ export class PaginaAutenticacao {
     if (this.pending()) return;
     if (this.form.invalid) {
       this.form.markAllAsTouched();
-      this.error.set('Confira os campos obrigatórios.');
+      if (
+        this.registration &&
+        this.form.controls.name.valid &&
+        this.form.controls.email.valid &&
+        this.form.controls.password.errors?.['tamanhoSenha']
+      ) {
+        this.error.set('Use entre 12 e 128 caracteres.');
+      } else {
+        this.error.set('Confira os campos obrigatórios.');
+      }
       return;
     }
     this.error.set('');

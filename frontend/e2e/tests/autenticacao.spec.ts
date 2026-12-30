@@ -72,4 +72,50 @@ test.describe('Cadastro e autenticação', () => {
     await expect(page).toHaveURL('/metas');
     await expect(page.getByRole('heading', { name: 'Minhas metas', exact: true })).toBeVisible();
   });
+
+  test('valida limites de senha (11, 12, 128 e 129 caracteres) no cadastro', async ({
+    page,
+    errosPagina,
+  }) => {
+    void errosPagina;
+    const cred12 = criarCredenciais('lim12');
+    const cred128 = criarCredenciais('lim128');
+
+    await page.goto('/cadastro');
+    await expect(page.getByText('Use entre 12 e 128 caracteres.')).toBeVisible();
+    await page.getByLabel('Nome').fill('Usuária Limite Senha');
+    await page.getByLabel('E-mail').fill(cred12.email);
+
+    // 11 e 129 caracteres rejeitados no cadastro
+    for (const invalida of ['a'.repeat(11), 'b'.repeat(129)]) {
+      await page.getByLabel('Senha', { exact: true }).fill(invalida);
+      await page.getByRole('button', { name: 'Cadastrar' }).click();
+      await expect(page.getByRole('alert')).toContainText('Use entre 12 e 128 caracteres.');
+    }
+
+    // 12 caracteres aceitos no cadastro e login
+    const senha12 = 'Senha12Chars';
+    await page.getByLabel('Senha', { exact: true }).fill(senha12);
+    await page.getByRole('button', { name: 'Cadastrar' }).click();
+    await expect(page).toHaveURL('/entrar');
+    await page.getByLabel('E-mail').fill(cred12.email);
+    await page.getByLabel('Senha', { exact: true }).fill(senha12);
+    await page.getByRole('button', { name: 'Entrar' }).click();
+    await expect(page).toHaveURL('/visao-geral');
+    await page.getByRole('button', { name: 'Sair' }).click();
+    await expect(page).toHaveURL('/entrar');
+
+    // 128 caracteres aceitos no cadastro e login
+    const senha128 = 'S'.repeat(128);
+    await page.goto('/cadastro');
+    await page.getByLabel('Nome').fill('Usuária Limite 128');
+    await page.getByLabel('E-mail').fill(cred128.email);
+    await page.getByLabel('Senha', { exact: true }).fill(senha128);
+    await page.getByRole('button', { name: 'Cadastrar' }).click();
+    await expect(page).toHaveURL('/entrar');
+    await page.getByLabel('E-mail').fill(cred128.email);
+    await page.getByLabel('Senha', { exact: true }).fill(senha128);
+    await page.getByRole('button', { name: 'Entrar' }).click();
+    await expect(page).toHaveURL('/visao-geral');
+  });
 });

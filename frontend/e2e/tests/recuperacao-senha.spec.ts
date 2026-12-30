@@ -26,9 +26,17 @@ test.describe('Recuperação de senha via Mailpit', () => {
     const emailRecebido = await aguardarEmailRecuperacao(conta.email);
     expect(emailRecebido.token.length).toBe(43);
 
-    // Abre o link real e valida divergência de confirmação.
+    // Abre o link real e valida limites de senha (11 e 129) e divergência de confirmação.
     await page.goto(emailRecebido.link);
-    const novaSenha = 'nova senha segura e2e 2026';
+    await expect(page.getByText('Use entre 12 e 128 caracteres.')).toBeVisible();
+    for (const invalida of ['a'.repeat(11), 'b'.repeat(129)]) {
+      await page.getByLabel('Nova senha', { exact: true }).fill(invalida);
+      await page.getByLabel('Confirme a nova senha').fill(invalida);
+      await page.getByRole('button', { name: /Redefinir|Salvar/i }).click();
+      await expect(page.getByRole('alert')).toContainText('Use entre 12 e 128 caracteres.');
+    }
+
+    const novaSenha = 'Senha12Reset';
     await page.getByLabel('Nova senha', { exact: true }).fill(novaSenha);
     await page.getByLabel('Confirme a nova senha').fill('outra senha diferente');
     await page.getByRole('button', { name: /Redefinir|Salvar/i }).click();

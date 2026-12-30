@@ -522,10 +522,87 @@ class TesteHttpContaEMetas {
                                 {"name":"Nome","email":"short@example.test","password":"curta"}
                                 """))
                 .andExpect(status().isBadRequest())
-                .andExpect(jsonPath("$.status").value(400));
+                .andExpect(jsonPath("$.status").value(400))
+                .andExpect(jsonPath("$.detail").value("Use entre 12 e 128 caracteres."));
         mvc.perform(get("/api/v1/profile/me"))
                 .andExpect(status().isUnauthorized())
                 .andExpect(jsonPath("$.status").value(401));
+    }
+
+    @Test
+    void validaLimitesDeSenhaNoCadastroERedefinicao() throws Exception {
+        String senha11 = "a".repeat(11);
+        String senha12 = "b".repeat(12);
+        String senha128 = "c".repeat(128);
+        String senha129 = "d".repeat(129);
+
+        // Cadastro rejeita 11 e 129 caracteres
+        for (String invalida : List.of(senha11, senha129)) {
+            mvc.perform(post("/api/v1/auth/register").contentType(MediaType.APPLICATION_JSON)
+                            .content("{\"name\":\"Teste Limite\",\"email\":\"invalida@example.test\",\"password\":\"%s\"}".formatted(invalida)))
+                    .andExpect(status().isBadRequest())
+                    .andExpect(jsonPath("$.detail").value("Use entre 12 e 128 caracteres."));
+        }
+
+        // Cadastro aceita exatamente 12 e 128 caracteres e permite login
+        String email12 = "limite12@example.test";
+        mvc.perform(post("/api/v1/auth/register").contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"name\":\"Limite 12\",\"email\":\"%s\",\"password\":\"%s\"}".formatted(email12, senha12)))
+                .andExpect(status().isAccepted());
+        mvc.perform(post("/api/v1/auth/login").contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"email\":\"%s\",\"password\":\"%s\"}".formatted(email12, senha12)))
+                .andExpect(status().isOk());
+
+        String email128 = "limite128@example.test";
+        mvc.perform(post("/api/v1/auth/register").contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"name\":\"Limite 128\",\"email\":\"%s\",\"password\":\"%s\"}".formatted(email128, senha128)))
+                .andExpect(status().isAccepted());
+        mvc.perform(post("/api/v1/auth/login").contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"email\":\"%s\",\"password\":\"%s\"}".formatted(email128, senha128)))
+                .andExpect(status().isOk());
+
+        // Redefinicao rejeita 11 e 129 caracteres sem consumir o token, e aceita 12 e 128
+        mvc.perform(post("/api/v1/auth/password-reset/request").contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"email\":\"%s\"}".formatted(email12)))
+                .andExpect(status().isAccepted());
+        var mensagem1 = ArgumentCaptor.forClass(SimpleMailMessage.class);
+        verify(correio, timeout(5000)).send(mensagem1.capture());
+        String token1 = mensagem1.getValue().getText().split("#token=")[1].lines().findFirst().orElseThrow();
+
+        for (String invalida : List.of(senha11, senha129)) {
+            mvc.perform(post("/api/v1/auth/password-reset/confirm").contentType(MediaType.APPLICATION_JSON)
+                            .content("{\"token\":\"%s\",\"password\":\"%s\"}".formatted(token1, invalida)))
+                    .andExpect(status().isBadRequest())
+                    .andExpect(jsonPath("$.detail").value("Use entre 12 e 128 caracteres."));
+        }
+
+        // Token continua valido apos rejeicoes de tamanho e aceita 128 caracteres
+        mvc.perform(post("/api/v1/auth/password-reset/confirm").contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"token\":\"%s\",\"password\":\"%s\"}".formatted(token1, senha128)))
+                .andExpect(status().isNoContent());
+        mvc.perform(post("/api/v1/auth/login").contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"email\":\"%s\",\"password\":\"%s\"}".formatted(email12, senha128)))
+                .andExpect(status().isOk());
+
+        // Nova redefinicao aceita exatamente 12 caracteres
+        mvc.perform(post("/api/v1/auth/password-reset/request").contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"email\":\"%s\"}".formatted(email128)))
+                .andExpect(status().isAccepted());
+        var mensagem2 = ArgumentCaptor.forClass(SimpleMailMessage.class);
+        verify(correio, timeout(5000).times(3)).send(mensagem2.capture());
+        String token2 = mensagem2.getAllValues().stream()
+                .map(SimpleMailMessage::getText)
+                .filter(t -> t != null && t.contains("#token="))
+                .map(t -> t.split("#token=")[1].lines().findFirst().orElseThrow())
+                .filter(t -> !t.equals(token1))
+                .findFirst()
+                .orElseThrow();
+        mvc.perform(post("/api/v1/auth/password-reset/confirm").contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"token\":\"%s\",\"password\":\"%s\"}".formatted(token2, senha12)))
+                .andExpect(status().isNoContent());
+        mvc.perform(post("/api/v1/auth/login").contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"email\":\"%s\",\"password\":\"%s\"}".formatted(email128, senha12)))
+                .andExpect(status().isOk());
     }
 
     @Test

@@ -14,12 +14,12 @@ Respostas de erro seguem RFC 9457 (`ProblemDetail`, `spring.mvc.problemdetails.e
 
 | Método | Rota | Auth | Status | Finalidade e limites |
 | --- | --- | --- | --- | --- |
-| `POST` | `/api/v1/auth/register` | Pública | `202` | Cadastro com resposta genérica (evita enumeração de e-mails). Limite Nginx: `10r/m` (`429`) |
+| `POST` | `/api/v1/auth/register` | Pública | `202` / `400` | Cadastro com resposta genérica (evita enumeração de e-mails). Nova senha: `12`–`128` caracteres (`"Use entre 12 e 128 caracteres."`). Limite Nginx: `10r/m` (`429`) |
 | `POST` | `/api/v1/auth/login` | Pública | `200` / `401` | Emite JWT de 15 min (`Cache-Control: no-store`) e cookie `HttpOnly`/`SameSite=Strict` de refresh token. Limite Nginx: `10r/m` (`429`) |
 | `POST` | `/api/v1/auth/refresh` | Cookie + CSRF | `200` / `401` / `403` / `429` | Rotaciona refresh token (expiração absoluta 24 h), detecta reuso revogando a família e emite novo JWT. Exige `X-Protagoniza-Sessao: 1`. Limite Nginx/backend: `30r/m` |
 | `POST` | `/api/v1/auth/logout` | Cookie + CSRF | `204` / `403` | Revoga a família do refresh token pelo cookie (mesmo se o JWT já expirou) e limpa o cookie |
 | `POST` | `/api/v1/auth/password-reset/request` | Pública | `202` | Solicita link temporário (30 min) quando SMTP está ativo |
-| `POST` | `/api/v1/auth/password-reset/confirm` | Pública | `204` / `400` | Redefine senha, incrementa `password_version` e revoga todas as sessões de refresh da conta |
+| `POST` | `/api/v1/auth/password-reset/confirm` | Pública | `204` / `400` | Redefine senha (`12`–`128` caracteres, `"Use entre 12 e 128 caracteres."`), incrementa `password_version` e revoga todas as sessões de refresh da conta |
 | `POST` | `/api/v1/account/logout` | JWT + Cookie | `204` | Revoga o JWT atual (hash SHA-256), revoga a família do refresh token e limpa o cookie |
 | `POST` | `/api/v1/account/deletion` | JWT | `204` / `400` / `403` | Exclui conta e dados pessoais (incluindo respostas vocacionais e sessões) em transação após confirmação explícita e senha atual |
 

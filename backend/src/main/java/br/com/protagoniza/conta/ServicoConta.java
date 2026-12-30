@@ -81,11 +81,15 @@ class ServicoConta {
         return email.strip().toLowerCase(Locale.ROOT);
     }
 
+    static final int TAMANHO_MINIMO_SENHA = 12;
+    static final int TAMANHO_MAXIMO_SENHA = 128;
+    static final String MENSAGEM_TAMANHO_SENHA = "Use entre 12 e 128 caracteres.";
+
     static String validarNovaSenha(String valor) {
         String senha = Normalizer.normalize(valor, Normalizer.Form.NFC);
         int tamanho = senha.codePointCount(0, senha.length());
-        if (tamanho < 15 || tamanho > 128) {
-            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "A senha deve ter entre 15 e 128 caracteres");
+        if (tamanho < TAMANHO_MINIMO_SENHA || tamanho > TAMANHO_MAXIMO_SENHA) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, MENSAGEM_TAMANHO_SENHA);
         }
         return senha;
     }

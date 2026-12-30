@@ -84,6 +84,94 @@ describe('Rotas e sessão', () => {
     expect(pagina.querySelector('[role="status"]')?.textContent).toContain('Senha alterada');
   });
 
+  it('valida limites de senha (11, 12, 128 e 129 caracteres) no cadastro', async () => {
+    const http = TestBed.inject(HttpTestingController);
+    const cadHarness = await RouterTestingHarness.create('/cadastro');
+    const cadPagina = cadHarness.routeNativeElement!;
+    expect(cadPagina.textContent).toContain('Use entre 12 e 128 caracteres.');
+    const cadForm = cadPagina.querySelector('form')!;
+    const nome = cadForm.querySelector<HTMLInputElement>('#name')!;
+    const email = cadForm.querySelector<HTMLInputElement>('#email')!;
+    const senhaCad = cadForm.querySelector<HTMLInputElement>('#password')!;
+    nome.value = 'Usuária Limite';
+    nome.dispatchEvent(new Event('input'));
+    email.value = 'limite@example.test';
+    email.dispatchEvent(new Event('input'));
+
+    for (const invalida of ['a'.repeat(11), 'b'.repeat(129)]) {
+      senhaCad.value = invalida;
+      senhaCad.dispatchEvent(new Event('input'));
+      cadForm.dispatchEvent(new Event('submit', { cancelable: true }));
+      cadHarness.detectChanges();
+      expect(cadPagina.querySelector('[role="alert"]')?.textContent).toContain(
+        'Use entre 12 e 128 caracteres.',
+      );
+      http.expectNone('/api/v1/auth/register');
+    }
+
+    for (const valida of ['c'.repeat(12), 'd'.repeat(128)]) {
+      await cadHarness.navigateByUrl('/cadastro');
+      const f = cadHarness.routeNativeElement!.querySelector('form')!;
+      const n = f.querySelector<HTMLInputElement>('#name')!;
+      const e = f.querySelector<HTMLInputElement>('#email')!;
+      const s = f.querySelector<HTMLInputElement>('#password')!;
+      n.value = 'Usuária Limite';
+      n.dispatchEvent(new Event('input'));
+      e.value = 'limite@example.test';
+      e.dispatchEvent(new Event('input'));
+      s.value = valida;
+      s.dispatchEvent(new Event('input'));
+      f.dispatchEvent(new Event('submit', { cancelable: true }));
+      const req = http.expectOne({ method: 'POST', url: '/api/v1/auth/register' });
+      expect(req.request.body.password).toBe(valida);
+      req.flush({ message: 'ok' }, { status: 202, statusText: 'Accepted' });
+      await cadHarness.fixture.whenStable();
+    }
+  });
+
+  it('valida limites de senha (11, 12, 128 e 129 caracteres) na redefinição', async () => {
+    const http = TestBed.inject(HttpTestingController);
+    const token = 'z'.repeat(43);
+    const resetHarness = await RouterTestingHarness.create('/redefinir-senha#token=' + token);
+    const resetPagina = resetHarness.routeNativeElement!;
+    expect(resetPagina.textContent).toContain('Use entre 12 e 128 caracteres.');
+    const resetForm = resetPagina.querySelector('form')!;
+    const nova = resetForm.querySelector<HTMLInputElement>('#nova-senha')!;
+    const conf = resetForm.querySelector<HTMLInputElement>('#confirmar-senha')!;
+
+    for (const invalida of ['x'.repeat(11), 'y'.repeat(129)]) {
+      nova.value = invalida;
+      nova.dispatchEvent(new Event('input'));
+      conf.value = invalida;
+      conf.dispatchEvent(new Event('input'));
+      resetForm.dispatchEvent(new Event('submit', { cancelable: true }));
+      resetHarness.detectChanges();
+      expect(resetPagina.querySelector('[role="alert"]')?.textContent).toContain(
+        'Use entre 12 e 128 caracteres.',
+      );
+      http.expectNone('/api/v1/auth/password-reset/confirm');
+    }
+
+    for (const valida of ['m'.repeat(12), 'n'.repeat(128)]) {
+      await resetHarness.navigateByUrl('/entrar');
+      await resetHarness.navigateByUrl('/redefinir-senha#token=' + token);
+      const p = resetHarness.routeNativeElement!;
+      const f = p.querySelector('form')!;
+      const s1 = f.querySelector<HTMLInputElement>('#nova-senha')!;
+      const s2 = f.querySelector<HTMLInputElement>('#confirmar-senha')!;
+      s1.value = valida;
+      s1.dispatchEvent(new Event('input'));
+      s2.value = valida;
+      s2.dispatchEvent(new Event('input'));
+      f.dispatchEvent(new Event('submit', { cancelable: true }));
+      const req = http.expectOne({ method: 'POST', url: '/api/v1/auth/password-reset/confirm' });
+      expect(req.request.body).toEqual({ token, password: valida });
+      req.flush(null, { status: 204, statusText: 'No Content' });
+      resetHarness.detectChanges();
+      expect(p.querySelector('[role="status"]')?.textContent).toContain('Senha alterada');
+    }
+  });
+
   it('entra na visão geral, mostra os dados da API e marca a rota ativa', async () => {
     const http = TestBed.inject(HttpTestingController);
     const harness = await RouterTestingHarness.create('/entrar');
