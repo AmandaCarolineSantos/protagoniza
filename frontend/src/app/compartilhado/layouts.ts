@@ -4,9 +4,10 @@ import { Router, RouterLink, RouterLinkActive, RouterOutlet } from '@angular/rou
 import { finalize } from 'rxjs';
 import { Sessao } from '../autenticacao/session';
 import { Icone, NomeIcone } from './icone';
+import { SeletorTema } from './seletor-tema';
 
 @Component({
-  imports: [RouterOutlet, RouterLink, Icone],
+  imports: [RouterOutlet, RouterLink, Icone, SeletorTema],
   template: `
     <a class="pular" href="#conteudo">Ir para o conteúdo</a>
     <header class="publico-topo">
@@ -15,7 +16,9 @@ import { Icone, NomeIcone } from './icone';
           ><span class="marca-simbolo"><app-icone nome="marca" /></span>Protagoniza</a
         >
         <nav aria-label="Navegação principal">
+          <a class="publico-link" routerLink="/como-usar">Como usar</a>
           <a class="publico-link" routerLink="/pitch">Pitch</a>
+          <app-seletor-tema [compacto]="true" />
           @if (sessao.authenticated()) {
             <a class="botao" routerLink="/visao-geral">Minha área</a>
           } @else {
@@ -29,7 +32,10 @@ import { Icone, NomeIcone } from './icone';
     <footer class="publico-rodape">
       <div class="largura-publica publico-barra">
         <a class="marca" routerLink="/">Protagoniza</a>
-        <a routerLink="/privacidade">Aviso de privacidade</a>
+        <div class="acoes">
+          <a routerLink="/como-usar">Como usar</a>
+          <a routerLink="/privacidade">Aviso de privacidade</a>
+        </div>
       </div>
     </footer>
   `,
@@ -49,10 +55,38 @@ const rotasPrivadas: { rota: string; titulo: string; icone: NomeIcone }[] = [
   { rota: '/cursos', titulo: 'Cursos gratuitos', icone: 'curso' },
   { rota: '/oportunidades', titulo: 'Oportunidades de emprego', icone: 'trabalho' },
   { rota: '/metas', titulo: 'Minhas metas', icone: 'meta' },
+  { rota: '/como-usar', titulo: 'Como usar', icone: 'ajuda' },
 ];
 
 @Component({
-  imports: [RouterOutlet, RouterLink, RouterLinkActive, Icone],
+  imports: [RouterOutlet, RouterLink, RouterLinkActive, Icone, SeletorTema],
+  styles: `
+    .bloco-tema-lateral {
+      grid-column: 1 / -1;
+      margin-top: var(--esp-3);
+      padding-top: var(--esp-3);
+      border-top: 1px solid var(--borda);
+      display: grid;
+      gap: 0.45rem;
+    }
+    .bloco-tema-lateral .rotulo-secao-tema {
+      margin: 0;
+      font-size: 0.8rem;
+      font-weight: 650;
+      color: var(--suave);
+      padding-inline: 0.25rem;
+    }
+    .rodape-privado {
+      margin-top: var(--esp-5);
+      padding-top: var(--esp-3);
+      border-top: 1px solid var(--borda);
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      gap: var(--esp-2);
+      font-size: 0.9rem;
+    }
+  `,
   template: `
     <a class="pular" href="#conteudo">Ir para o conteúdo</a>
     <div class="area-privada">
@@ -91,6 +125,10 @@ const rotasPrivadas: { rota: string; titulo: string; icone: NomeIcone }[] = [
               ><app-icone [nome]="item.icone" />{{ item.titulo }}</a
             >
           }
+          <div class="bloco-tema-lateral">
+            <p class="rotulo-secao-tema">Tema da interface</p>
+            <app-seletor-tema [bloco]="true" />
+          </div>
           <button class="botao-sair" type="button" [disabled]="saindo()" (click)="sair()">
             <app-icone nome="sair" /> Sair
           </button>
@@ -107,6 +145,13 @@ const rotasPrivadas: { rota: string; titulo: string; icone: NomeIcone }[] = [
           </p>
         }
         <router-outlet />
+        <footer class="rodape-privado">
+          <span class="texto-suave">Protagoniza</span>
+          <div class="acoes">
+            <a routerLink="/como-usar">Como usar</a>
+            <a routerLink="/privacidade">Aviso de privacidade</a>
+          </div>
+        </footer>
       </main>
     </div>
   `,

@@ -62,6 +62,7 @@ export interface PreviaPlano {
   missingSkills: ItemCatalogo[];
   courses: (Omit<Curso, 'description' | 'free' | 'skillNames'> & { skillId: number })[];
   goals: { id: number; title: string; completedAt: string | null }[];
+  skillsWithExpiredOffers?: number[];
 }
 
 export interface EstimativaPlano {
@@ -94,11 +95,15 @@ export class ApiCapacitacao {
       if (filtros.freeCertificate) params['freeCertificate'] = true;
       if (filtros.availableOnly === false) params['availableOnly'] = false;
     }
-    return this.http.get<{ items: Curso[]; hasNext: boolean }>('/api/v1/courses', { params });
+    return this.http.get<{ items: Curso[]; hasNext: boolean; total?: number }>('/api/v1/courses', {
+      params,
+    });
   }
 
-  listarInstituicoes() {
-    return this.http.get<{ items: string[] }>('/api/v1/courses/institutions');
+  listarInstituicoes(availableOnly = true) {
+    const params: Record<string, boolean> = {};
+    if (availableOnly === false) params['availableOnly'] = false;
+    return this.http.get<{ items: string[] }>('/api/v1/courses/institutions', { params });
   }
 
   consultarPlano() {

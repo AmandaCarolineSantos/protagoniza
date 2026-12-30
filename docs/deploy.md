@@ -86,3 +86,22 @@ A integração REST da Jooble Brasil está **ativa em produção** com a chave a
 
 - Nos ambientes locais e de testes automatizados (Maven, Angular e Playwright), mantenha `PROTAGONIZA_JOOBLE_ENABLED=false` e utilize respostas simuladas para não consumir a cota compartilhada de produção.
 - Os logs do container `backend` não expõem `JOOBLE_API_KEY`, termos pesquisados nem dados pessoais.
+
+## 8. Auditoria semanal do catálogo de cursos (somente leitura)
+
+A rotina semanal executa todos os **domingos às `04:00`** (horário da VPS) em modo estritamente somente leitura via `cron` do usuário `deploy`, sem jamais alterar ou remover cursos do banco de dados:
+
+- **Diretório protegido dos relatórios:** `/var/backups/protagoniza/auditoria-catalogo` (`chmod 700`, arquivos `chmod 600`, retenção de 90 dias).
+- **Comando agendado (`crontab -l`):**
+  ```bash
+  0 4 * * 0 mkdir -p /var/backups/protagoniza/auditoria-catalogo && chmod 700 /var/backups/protagoniza/auditoria-catalogo && /usr/bin/python3 /home/deploy/protagoniza/scripts/operacao/auditar_catalogo_cursos.py --container-postgres protagoniza-postgres-1 --janela-dias 30 --max-dias-verificacao 90 --saida "/var/backups/protagoniza/auditoria-catalogo/auditoria_$(date +\%Y-\%m-\%d).md" && chmod 600 /var/backups/protagoniza/auditoria-catalogo/auditoria_*.md && find /var/backups/protagoniza/auditoria-catalogo -name 'auditoria_*.md' -mtime +90 -delete
+  ```
+- **Como consultar os relatórios na VPS:**
+  ```bash
+  # Listar relatórios gerados (do mais recente ao mais antigo)
+  ls -lt /var/backups/protagoniza/auditoria-catalogo/
+
+  # Ler o relatório mais recente
+  cat "$(ls -t /var/backups/protagoniza/auditoria-catalogo/auditoria_*.md | head -n 1)"
+  ```
+- Os relatórios consolidam ofertas próximas do vencimento (30 dias), ofertas com inscrições encerradas, competências sem oferta disponível e ofertas pendentes de nova verificação (`last_verified_at`), servindo de insumo para decisões manuais e migrations incrementais futuras.

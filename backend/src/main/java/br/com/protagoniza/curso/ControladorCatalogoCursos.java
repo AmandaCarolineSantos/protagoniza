@@ -28,14 +28,16 @@ class ControladorCatalogoCursos {
                     @RequestParam(defaultValue = "true") boolean availableOnly,
                     @RequestParam(defaultValue = "0") @Min(0) int page) {
         String instituicao = institution == null || institution.isBlank() ? null : institution.strip();
+        LocalDate hoje = disponibilidade.hoje();
         List<ResumoCurso> items = catalogo.listar(skillId, instituicao, Boolean.TRUE.equals(freeCertificate),
-                availableOnly, page, disponibilidade.hoje());
-        return new PaginaCursos(items.stream().limit(20).toList(), items.size() > 20);
+                availableOnly, page, hoje);
+        long total = catalogo.contar(skillId, instituicao, Boolean.TRUE.equals(freeCertificate), availableOnly, hoje);
+        return new PaginaCursos(items.stream().limit(20).toList(), items.size() > 20, total);
     }
 
     @GetMapping("/api/v1/courses/institutions")
-    ListaInstituicoes listarInstituicoes() {
-        return new ListaInstituicoes(catalogo.listarInstituicoes());
+    ListaInstituicoes listarInstituicoes(@RequestParam(defaultValue = "true") boolean availableOnly) {
+        return new ListaInstituicoes(catalogo.listarInstituicoes(availableOnly, disponibilidade.hoje()));
     }
 
     record ResumoCurso(long id, String title, String institution, String description, Integer durationMinutes,
@@ -43,7 +45,7 @@ class ControladorCatalogoCursos {
                          LocalDate enrollmentDeadline, boolean enrollmentOpen, String language, LocalDate lastVerifiedAt) {
     }
 
-    record PaginaCursos(List<ResumoCurso> items, boolean hasNext) {
+    record PaginaCursos(List<ResumoCurso> items, boolean hasNext, long total) {
     }
 
     record ListaInstituicoes(List<String> items) {

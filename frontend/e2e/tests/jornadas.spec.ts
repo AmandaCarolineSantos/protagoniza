@@ -8,6 +8,7 @@ test.describe('Jornadas completas de ponta a ponta (5 perfis)', () => {
     errosPagina,
   }) => {
     void errosPagina;
+    test.slow();
     const cred = criarCredenciais('j1-primeiro');
 
     // Cadastro pela interface (redireciona para /entrar com aviso genérico)

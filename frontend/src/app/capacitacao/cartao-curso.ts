@@ -35,12 +35,12 @@ import {
       gap: 0.4rem;
     }
     .rotulo.neutro {
-      background: #f1f5f9;
-      color: #475569;
+      background: var(--neutro-fundo);
+      color: var(--suave);
     }
     .rotulo.alerta {
-      background: #fef3c7;
-      color: #92400e;
+      background: var(--alerta-fundo);
+      color: var(--alerta-texto);
     }
     .metadados-verificacao {
       font-size: 0.84rem;

@@ -109,6 +109,17 @@ import {
       @if (error()) {
         <p role="alert">{{ error() }}</p>
       }
+      @if (!loading() && !error() && total() !== null) {
+        <p class="aviso" role="status">
+          @if (filtroAplicado().availableOnly === false) {
+            <strong>{{ total() }}</strong> oferta(s) cadastrada(s) (incluindo encerradas) em
+            <strong>{{ instituicoes().length }}</strong> instituição(ões).
+          } @else {
+            <strong>{{ total() }}</strong> oferta(s) gratuita(s) disponível(is) em
+            <strong>{{ instituicoes().length }}</strong> instituição(ões) com inscrições abertas.
+          }
+        </p>
+      }
       @if (!loading() && !error() && courses().length === 0) {
         <p class="painel">
           {{
@@ -170,6 +181,7 @@ export class PaginaCursos {
     return Boolean(f.skillId || f.institution || f.freeCertificate || f.availableOnly === false);
   });
   protected readonly courses = signal<Curso[]>([]);
+  protected readonly total = signal<number | null>(null);
   protected readonly page = signal(0);
   protected readonly hasNext = signal(false);
   protected readonly loading = signal(false);
@@ -178,10 +190,23 @@ export class PaginaCursos {
   constructor() {
     this.carregar(0);
     this.carregarCompetencias();
+    this.carregarInstituicoes(true);
+  }
+
+  private carregarInstituicoes(somenteAbertos: boolean): void {
     this.api
-      .listarInstituicoes()
+      .listarInstituicoes(somenteAbertos)
       .pipe(takeUntilDestroyed(this.destruicao))
-      .subscribe({ next: ({ items }) => this.instituicoes.set(items), error: () => {} });
+      .subscribe({
+        next: ({ items }) => {
+          this.instituicoes.set(items);
+          const selecionada = this.filtros.controls.instituicao.value;
+          if (selecionada && !items.includes(selecionada)) {
+            this.filtros.controls.instituicao.setValue(null);
+          }
+        },
+        error: () => {},
+      });
   }
 
   protected carregarCompetencias(): void {
@@ -205,21 +230,29 @@ export class PaginaCursos {
   }
 
   protected filtrar(): void {
+    const somenteAbertos = this.filtros.controls.somenteAbertos.value;
+    if (somenteAbertos !== (this.filtroAplicado().availableOnly !== false)) {
+      this.carregarInstituicoes(somenteAbertos);
+    }
     this.carregar(0, {
       skillId: this.filtros.controls.competencia.value,
       institution: this.filtros.controls.instituicao.value,
       freeCertificate: this.filtros.controls.certificadoGratuito.value,
-      availableOnly: this.filtros.controls.somenteAbertos.value,
+      availableOnly: somenteAbertos,
     });
   }
 
   protected limparFiltros(): void {
+    const mudouDisponibilidade = this.filtroAplicado().availableOnly === false;
     this.filtros.reset({
       competencia: null,
       instituicao: null,
       certificadoGratuito: false,
       somenteAbertos: true,
     });
+    if (mudouDisponibilidade) {
+      this.carregarInstituicoes(true);
+    }
     this.carregar(0, {
       skillId: null,
       institution: null,
@@ -239,8 +272,9 @@ export class PaginaCursos {
         finalize(() => this.loading.set(false)),
       )
       .subscribe({
-        next: ({ items, hasNext }) => {
+        next: ({ items, hasNext, total }) => {
           this.courses.set(items);
+          this.total.set(total ?? items.length);
           this.hasNext.set(hasNext);
           this.page.set(page);
           this.filtroAplicado.set(filtros);
@@ -466,6 +500,15 @@ export class PaginaCursos {
               @for (skill of plan.missingSkills; track skill.id) {
                 <li class="item-competencia">
                   <h3>{{ skill.name }}</h3>
+                  @if (
+                    plan.skillsWithExpiredOffers?.includes(skill.id) &&
+                    cursosDaCompetencia(plan, skill.id).length > 0
+                  ) {
+                    <p class="aviso-sem-curso">
+                      Alguma oferta anterior para esta competência encerrou inscrições. Confira
+                      abaixo as alternativas gratuitas atualmente abertas.
+                    </p>
+                  }
                   <ul class="lista-cursos-competencia">
                     @for (course of cursosDaCompetencia(plan, skill.id); track course.id) {
                       <li class="curso-plano">
@@ -504,8 +547,13 @@ export class PaginaCursos {
                       </li>
                     } @empty {
                       <li class="aviso-sem-curso">
-                        Ainda não existem cursos gratuitos disponíveis para esta competência. Você
-                        ainda pode gerar e acompanhar a meta correspondente.
+                        @if (plan.skillsWithExpiredOffers?.includes(skill.id)) {
+                          As ofertas gratuitas cadastradas anteriormente para esta competência estão
+                          com inscrições encerradas no momento. Sua meta continua preservada.
+                        } @else {
+                          Ainda não existem cursos gratuitos disponíveis para esta competência. Você
+                          ainda pode gerar e acompanhar a meta correspondente.
+                        }
                       </li>
                     }
                   </ul>

@@ -10,6 +10,8 @@ import { ApiMetas, Meta, ProgressoMetas } from '../metas/goals-api';
 import { ApiHistoricoProfissional } from '../perfil/history-api';
 import { ApiPerfil, Perfil } from '../perfil/profile-api';
 
+export const CHAVE_ORIENTACAO_INICIAL = 'protagoniza.boasVindasDispensada';
+
 @Component({
   imports: [RouterLink, Icone, EstadoInscricaoCurso],
   styles: `
@@ -27,6 +29,38 @@ import { ApiPerfil, Perfil } from '../perfil/profile-api';
       margin-top: auto;
       padding-top: 0.75rem;
     }
+    .acoes-faixa {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: var(--esp-3);
+    }
+    .botao-reabrir-guia:not(.botao-sair) {
+      background: rgba(255, 255, 255, 0.16);
+      border-color: rgba(255, 255, 255, 0.35);
+      color: #ffffff;
+      min-height: 2.3rem;
+      padding: 0.35rem 0.85rem;
+      font-size: 0.88rem;
+    }
+    .botao-reabrir-guia:not(.botao-sair):hover {
+      background: rgba(255, 255, 255, 0.26);
+      border-color: rgba(255, 255, 255, 0.55);
+      color: #ffffff;
+      box-shadow: none;
+    }
+    .boas-vindas {
+      border-left: 4px solid var(--roxo-acao);
+      display: grid;
+      gap: var(--esp-2);
+    }
+    .resumo-plataforma {
+      padding: var(--esp-2) var(--esp-3);
+      border-radius: var(--raio-p);
+      background: var(--lilas);
+      display: grid;
+      gap: 0.35rem;
+    }
     @media (max-width: 42rem) {
       .grade-visao {
         grid-template-columns: minmax(0, 1fr);
@@ -38,8 +72,60 @@ import { ApiPerfil, Perfil } from '../perfil/profile-api';
       <header class="faixa-visao">
         <p>Visão geral</p>
         <h1>{{ perfil() ? 'Olá, ' + perfil()?.name : 'Minha área profissional' }}</h1>
-        <a class="link-acao" routerLink="/perfil">Meu perfil <app-icone nome="seta" /></a>
+        <div class="acoes-faixa">
+          <a class="link-acao" routerLink="/perfil">Meu perfil <app-icone nome="seta" /></a>
+          @if (orientacaoDispensada()) {
+            <button
+              type="button"
+              class="botao-reabrir-guia"
+              (click)="reabrirOrientacaoInicial()"
+            >
+              <app-icone nome="ajuda" /> Ver orientação inicial
+            </button>
+          }
+        </div>
       </header>
+
+      @if (!orientacaoDispensada()) {
+        <section class="painel boas-vindas" aria-labelledby="boas-vindas-titulo">
+          <div class="cabecalho-linha">
+            <div>
+              <span class="rotulo">Orientação inicial opcional</span>
+              <h2 id="boas-vindas-titulo">Bem-vinda ao Protagoniza! Por onde você quer começar?</h2>
+            </div>
+            <button
+              type="button"
+              class="secundario"
+              (click)="dispensarOrientacaoInicial()"
+            >
+              Dispensar
+            </button>
+          </div>
+          <p class="texto-suave">
+            Você pode usar os recursos no seu ritmo e em qualquer ordem — sem etapas obrigatórias.
+          </p>
+          @if (detalhesPlataformaAbertos()) {
+            <div class="resumo-plataforma">
+              <strong>O que você encontra aqui:</strong>
+              <span>1. Descubra áreas e profissões na Orientação profissional (24 perguntas).</span>
+              <span>2. Monte seu plano com cursos gratuitos verificados e acompanhe suas metas.</span>
+              <span>3. Analise ou crie seu currículo em PDF e busque oportunidades de emprego.</span>
+            </div>
+          }
+          <div class="acoes">
+            <button
+              type="button"
+              class="secundario"
+              [attr.aria-expanded]="detalhesPlataformaAbertos()"
+              (click)="alternarDetalhesPlataforma()"
+            >
+              Conhecer a plataforma
+            </button>
+            <a class="botao secundario" routerLink="/como-usar">Acessar o tutorial</a>
+            <a class="botao" routerLink="/orientacao">Começar agora</a>
+          </div>
+        </section>
+      }
 
       <div class="grade-visao">
         <section class="painel">
@@ -181,6 +267,8 @@ import { ApiPerfil, Perfil } from '../perfil/profile-api';
 export class PaginaVisaoGeral {
   private readonly destruicao = inject(DestroyRef);
   private readonly catalogo = inject(ApiHistoricoProfissional);
+  protected readonly orientacaoDispensada = signal(PaginaVisaoGeral.lerOrientacaoDispensada());
+  protected readonly detalhesPlataformaAbertos = signal(false);
   protected readonly perfil = signal<Perfil | null>(null);
   protected readonly nomeProfissao = signal('');
   protected readonly profissaoFalhou = signal(false);
@@ -233,6 +321,37 @@ export class PaginaVisaoGeral {
         this.falhas.update((falhas) => new Set(falhas).add(secao));
       },
     });
+  }
+
+  protected alternarDetalhesPlataforma(): void {
+    this.detalhesPlataformaAbertos.update((aberto) => !aberto);
+  }
+
+  protected dispensarOrientacaoInicial(): void {
+    this.orientacaoDispensada.set(true);
+    this.detalhesPlataformaAbertos.set(false);
+    try {
+      window.localStorage.setItem(CHAVE_ORIENTACAO_INICIAL, '1');
+    } catch {
+      // Ignora indisponibilidade de storage.
+    }
+  }
+
+  protected reabrirOrientacaoInicial(): void {
+    this.orientacaoDispensada.set(false);
+    try {
+      window.localStorage.removeItem(CHAVE_ORIENTACAO_INICIAL);
+    } catch {
+      // Ignora indisponibilidade de storage.
+    }
+  }
+
+  private static lerOrientacaoDispensada(): boolean {
+    try {
+      return window.localStorage.getItem(CHAVE_ORIENTACAO_INICIAL) === '1';
+    } catch {
+      return false;
+    }
   }
 
   private carregarProfissao(areaId: number, profissaoId: number): void {

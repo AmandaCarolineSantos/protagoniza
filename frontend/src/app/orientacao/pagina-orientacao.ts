@@ -69,7 +69,7 @@ type EstadoSalvamento = 'ocioso' | 'salvando' | 'salvo' | 'erro';
       position: absolute;
       top: 0;
       bottom: 0;
-      background: var(--violeta);
+      background: var(--barra-afinidade);
       border-radius: inherit;
       transition: width 260ms ease;
     }

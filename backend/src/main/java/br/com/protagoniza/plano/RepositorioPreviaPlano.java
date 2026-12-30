@@ -122,4 +122,21 @@ class RepositorioPreviaPlano {
                 result.getLong("skill_id"), result.getObject("enrollment_deadline", LocalDate.class), true,
                 result.getString("language"), result.getObject("last_verified_at", LocalDate.class))).list();
     }
+
+    List<Long> listarCompetenciasComOfertasEncerradas(Set<Long> missing, LocalDate hoje) {
+        if (missing.isEmpty()) {
+            return List.of();
+        }
+        return jdbc.sql("""
+                SELECT DISTINCT link.skill_id
+                FROM course_skills link
+                JOIN courses course ON course.id = link.course_id
+                WHERE link.skill_id IN (:ids)
+                  AND course.is_free IS TRUE
+                  AND course.enrollment_deadline IS NOT NULL
+                  AND course.enrollment_deadline < :hoje
+                ORDER BY link.skill_id
+                """)
+                .param("ids", missing).param("hoje", hoje).query(Long.class).list();
+    }
 }

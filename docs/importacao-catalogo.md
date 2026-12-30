@@ -73,14 +73,16 @@ Revise o SQL gerado, execute `.\mvnw.cmd clean verify` em `backend/` e aplique a
 
 O arquivo `cursos.csv` suporta as colunas opcionais finais `data_limite_inscricao` (`YYYY-MM-DD`), `idioma` (até 20 caracteres, ex.: `pt-BR`) e `data_verificacao` (`YYYY-MM-DD`), mantendo compatibilidade retroativa com lotes legados de 7 ou 8 colunas.
 
-Sem realizar scraping não autorizado nem integrar APIs inexistentes, a manutenção do catálogo segue este procedimento:
-1. **Conferência periódica (mensal ou antes de datas-limite):** revisar ofertas com `enrollment_deadline` próximo do vencimento e verificar manualmente se as URLs oficiais continuam ativas, gratuitas e com a mesma política de certificado.
-2. **Atualização via migration incremental:** atualizar `last_verified_at` e `enrollment_deadline` por meio de migration Flyway (`UPDATE courses SET ... WHERE institution = ... AND access_url = ...`).
+Sem realizar scraping não autorizado nem integrar APIs inexistentes, a manutenção do catálogo segue este procedimento (detalhado em [disponibilidade-ofertas-cursos.md](disponibilidade-ofertas-cursos.md)):
+1. **Auditoria periódica somente leitura:** executar `scripts/operacao/auditar_catalogo_cursos.py` (com suporte opcional a `--verificar-links`, tratando `403`/`429`/timeout sem falso positivo de indisponibilidade) para listar ofertas próximas do vencimento, encerradas, sem verificação recente e competências descobertas.
+2. **Atualização via migration incremental:** após conferência manual das URLs oficiais, atualizar `last_verified_at` e `enrollment_deadline` por meio de migration Flyway (`UPDATE courses SET ... WHERE institution = ... AND access_url = ...`).
 3. **Retirada de ofertas indisponíveis sem afetar o histórico:** nunca apagar cursos nem dados de usuárias; definir `enrollment_deadline` para uma data anterior (ou `is_free = false` caso deixe de ser gratuito) para retirar o curso de novas recomendações mantendo metas concluídas e histórico preservados.
 ## Disponibilidade das ofertas
 
 A V10 registrou `2026-12-31` como último dia de inscrição das 28 ofertas do IFRS 2026B, identificadas pela instituição e URL do V9. O prazo de conclusão de cada oferta é uma informação distinta. Catálogo, recomendações e estimativas oferecem cursos gratuitos com prazo igual ou posterior à data atual no fuso `America/Sao_Paulo`, além de cursos cujo prazo é desconhecido. Um prazo vazio representa ausência de informação sobre o encerramento.
 
 Para **novas ofertas**, preencha `data_limite_inscricao` com a data aprovada em `AAAA-MM-DD` ou deixe a célula vazia. Use a URL oficial da oferta e gere uma migration inédita. Os CSVs legados sem a coluna continuam aceitos.
+
+Para **pesquisar, verificar e incluir novas turmas** (como IFRS 2027A ou novas ofertas gratuitas), siga o fluxo completo de 4 etapas (pesquisa exclusiva em fontes oficiais → conferência individual de gratuidade, carga horária em horas-relógio, certificado, idioma e prazo → geração de migration incremental `V23+` sem alterar `V1`–`V22` → validação automatizada) documentado em [disponibilidade-ofertas-cursos.md](disponibilidade-ofertas-cursos.md).
 
 Para **atualizar uma oferta existente**, faça uma nova migration com `UPDATE courses SET enrollment_deadline = ... WHERE institution = ... AND access_url = ...`, usando o par exato da oferta e a data aprovada. Confira a quantidade de linhas antes de aplicar. Essa atualização mantém o ID do curso e seus vínculos. Use `NULL` se a data passar a ser desconhecida. Ofertas vencidas continuam no banco. A geração de metas usa as lacunas de competências e continua disponível quando uma competência fica sem curso.

@@ -55,7 +55,7 @@ export function ordenarMetasPendentesPrimeiro(metas: Meta[]): Meta[] {
       color: var(--roxo);
     }
     .metrica-valor.pendente {
-      color: #b45309;
+      color: var(--alerta-texto);
     }
     .metrica-valor.concluida {
       color: var(--verde);
@@ -98,9 +98,9 @@ export function ordenarMetasPendentesPrimeiro(metas: Meta[]): Meta[] {
       font-size: 0.875rem;
     }
     .filtro-botao.ativo:not(.botao-sair) {
-      background: var(--roxo);
-      border-color: var(--roxo);
-      color: var(--branco);
+      background: var(--roxo-acao);
+      border-color: var(--roxo-acao);
+      color: var(--texto-sobre-roxo);
     }
     .secao-metas {
       display: grid;
@@ -142,7 +142,7 @@ export function ordenarMetasPendentesPrimeiro(metas: Meta[]): Meta[] {
       border-color: var(--violeta);
     }
     .card-meta.concluida {
-      border-color: #bbf7d0;
+      border-color: var(--verde-borda);
     }
     .card-meta-topo {
       display: flex;
@@ -176,8 +176,8 @@ export function ordenarMetasPendentesPrimeiro(metas: Meta[]): Meta[] {
       color: var(--suave);
     }
     .rotulo.pendente {
-      background: #fef3c7;
-      color: #92400e;
+      background: var(--alerta-fundo);
+      color: var(--alerta-texto);
       white-space: nowrap;
       flex-shrink: 0;
     }

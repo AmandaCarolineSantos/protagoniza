@@ -6,7 +6,7 @@
 [![Angular 21](https://img.shields.io/badge/Angular-21-6D28D9)](https://angular.dev/)
 [![PostgreSQL 17](https://img.shields.io/badge/PostgreSQL-17-1E293B)](https://www.postgresql.org/)
 [![Flyway V1–V22](https://img.shields.io/badge/Flyway-V1%E2%80%93V22-1E293B)](https://documentation.red-gate.com/fd)
-[![Playwright E2E](https://img.shields.io/badge/Playwright%20E2E-166%2F166-16A34A)](docs/testes-e2e-playwright.md)
+[![Playwright E2E](https://img.shields.io/badge/Playwright%20E2E-176%2F176-16A34A)](docs/testes-e2e-playwright.md)
 
 Plataforma web gratuita de **orientação profissional**, **desenvolvimento de competências**, **construção de currículo** e **acompanhamento de metas** voltada para mulheres — desenvolvida no contexto do desafio **Sisters Build — Tech for Women**.
 
@@ -39,10 +39,11 @@ Detalhes das regras de cálculo e fluxos estão em [docs/jornadas.md](docs/jorna
 - **Orientação profissional (24 perguntas × 4 alternativas):** salva automaticamente cada resposta e a etapa atual no PostgreSQL (`V15`), retoma o preenchimento entre acessos, calcula afinidade normalizada (`0` a `100`) nas 8 áreas com desempate determinístico (sem caráter de diagnóstico psicológico), permite revisar respostas com aviso de recálculo e reiniciar com confirmação explícita.
 - **Análise inteligente de currículo PDF e importação de experiências:** extrai texto localmente via Apache PDFBox (até 2 MiB e 10 páginas), reconhece as **200 competências** e os **630 sinônimos aprovados** (`V17` + `V19` + `V20` + `V21`) filtrando menções negativas/futuras, estrutura experiências, formação, certificações e idiomas para revisão manual e importa experiências sem duplicidades, descartando o PDF original ao término da análise.
 - **Meu currículo (criação e exportação em PDF):** reúne dados confirmados do perfil, experiências, formação acadêmica, certificações pessoais e idiomas (`V18`), oferece assistente determinístico de escrita (modelos editáveis para primeiro emprego, retorno ao mercado e transição), pré-visualização ao vivo e exportação A4 com texto selecionável em **3 modelos** (*Profissional / ATS*, *Moderno* e *Primeiro emprego*), sem armazenar PDFs no servidor.
-- **Plano de desenvolvimento personalizado (80 profissões):** compara as 5 competências exigidas pela profissão desejada com as competências confirmadas pela usuária, recomenda cursos gratuitos verificados, estima o tempo de estudo sem duplicar cursos e gera metas de forma idempotente — inclusive para competências sem cursos cadastrados.
-- **Catálogo de cursos gratuitos (220 cursos / 7 instituições):** filtra por competência, instituição, certificado (`GRATUITO`, `PAGO`, `NAO_OFERECE`, `NAO_INFORMADO`) e disponibilidade, exibindo prazos de inscrição quando aplicável.
+- **Plano de desenvolvimento personalizado (80 profissões):** compara as 5 competências exigidas pela profissão desejada com as competências confirmadas pela usuária, recomenda **somente cursos gratuitos com inscrições abertas** no fuso `America/Sao_Paulo`, sinaliza quando uma oferta anterior encerrou (exibindo alternativas abertas quando existirem e preservando metas e progresso), estima o tempo de estudo sem duplicar cursos e gera metas de forma idempotente — inclusive para competências sem cursos disponíveis.
+- **Catálogo de cursos gratuitos (220 cursos cadastrados / 7 instituições):** exibe por padrão **somente ofertas com inscrições abertas** (`enrollment_deadline IS NULL` ou `>= hoje` em `America/Sao_Paulo`, mantendo a oferta ativa durante todo o último dia informado), apresenta **contagem dinâmica real** das ofertas disponíveis e das instituições com vagas abertas, preserva filtros combináveis por competência, instituição, certificado (`GRATUITO`, `PAGO`, `NAO_OFERECE`, `NAO_INFORMADO`) e opção para consultar ofertas encerradas. Contempla ainda rotina periódica somente leitura (`scripts/operacao/auditar_catalogo_cursos.py`) para auditar prazos, datas de verificação e cobertura sem alterar dados automaticamente.
 - **Metas e visão geral:** separação clara entre **Metas do meu plano** e **Minhas metas pessoais**, barra de progresso consolidada sobre todas as páginas, edição, filtros globais e isolamento completo por conta.
 - **Oportunidades profissionais (API Jooble ativa em produção):** links públicos HTTPS para Indeed, LinkedIn e Jooble sempre disponíveis, somados à integração REST real com a **Jooble Brasil** controlada por cota diária persistente em PostgreSQL (`V22`: `100` consultas globais/dia e `10`/conta/dia).
+- **Tutorial `/como-usar`, orientação inicial e personalização de tema:** guia público passo a passo (3 jornadas e 14 recursos com capturas reais e exemplos práticos), painel opcional de boas-vindas no primeiro acesso autenticado (dispensável e reabrível) e seletor de tema **Claro / Escuro / Automático** persistido no `localStorage` e aplicado antes da primeira renderização (sem flash de cores incorretas), preservando o roxo como cor principal e o formato claro dos PDFs exportados.
 
 ---
 
@@ -70,17 +71,29 @@ Detalhes das regras de cálculo e fluxos estão em [docs/jornadas.md](docs/jorna
 
 ## Capturas reais da plataforma
 
-| Página inicial | Resultado de afinidades (8 áreas) |
+| Página inicial (tema claro) | Página inicial (tema escuro) |
 | --- | --- |
-| ![Página inicial](docs/capturas/inicio.png) | ![Resultado de afinidades](docs/capturas/orientacao-afinidades.png) |
+| ![Página inicial — tema claro](docs/capturas/inicio.png) | ![Página inicial — tema escuro](docs/capturas/inicio-escuro.png) |
 
-| Plano de desenvolvimento | Catálogo de cursos gratuitos |
+| Tutorial `/como-usar` (tema claro) | Tutorial `/como-usar` (tema escuro) |
 | --- | --- |
-| ![Plano de desenvolvimento](docs/capturas/plano-desenvolvimento.png) | ![Catálogo de cursos](docs/capturas/catalogo-cursos.png) |
+| ![Como usar — tema claro](docs/capturas/como-usar-claro.png) | ![Como usar — tema escuro](docs/capturas/como-usar-escuro.png) |
 
-| Meu currículo (desktop) | Oportunidades com Jooble (desktop) |
+| Visão geral + orientação inicial (tema escuro) | Resultado de afinidades (8 áreas) |
 | --- | --- |
-| ![Meu currículo](docs/capturas/meu-curriculo-desktop.png) | ![Oportunidades Jooble](docs/capturas/oportunidades-jooble-desktop.png) |
+| ![Visão geral — tema escuro](docs/capturas/visao-geral-escuro.png) | ![Resultado de afinidades](docs/capturas/orientacao-afinidades.png) |
+
+| Catálogo de cursos gratuitos (tema claro) | Catálogo de cursos gratuitos (tema escuro) |
+| --- | --- |
+| ![Catálogo de cursos — tema claro](docs/capturas/catalogo-cursos.png) | ![Catálogo de cursos — tema escuro](docs/capturas/catalogo-cursos-escuro.png) |
+
+| Plano de desenvolvimento | Meu currículo (desktop) |
+| --- | --- |
+| ![Plano de desenvolvimento](docs/capturas/plano-desenvolvimento.png) | ![Meu currículo](docs/capturas/meu-curriculo-desktop.png) |
+
+| Oportunidades com Jooble (desktop) | — |
+| --- | --- |
+| ![Oportunidades Jooble](docs/capturas/oportunidades-jooble-desktop.png) | — |
 
 ---
 
@@ -121,11 +134,11 @@ protagoniza/
 │       ├── perfil/           # Perfil, experiências, formação, certificações e idiomas
 │       ├── plano/            # Cálculo de lacunas, recomendações e estimativa de tempo
 │       └── situacao/         # Endpoint público /api/v1/status
-├── frontend/                 # SPA Angular 21 + Nginx + suíte Playwright E2E (19 arquivos)
+├── frontend/                 # SPA Angular 21 + Nginx + suíte Playwright E2E (20 arquivos)
 ├── infra/                    # Scripts PostgreSQL (init-role.sh) e logrotate Nginx
 ├── scripts/
 │   ├── importar_catalogo.py  # Validador e gerador de migrations a partir de CSVs
-│   ├── operacao/             # Backup local/externo criptografado (HMAC) e gestão de exclusões
+│   ├── operacao/             # Backup local/externo criptografado (HMAC), exclusões e auditoria periódica do catálogo
 │   └── testes/               # Testes Python, validar_composicao.py e ambiente_e2e.py
 ├── docs/                     # Documentação técnica, auditorias, CSVs e capturas
 ├── compose.yaml              # Ambiente local de desenvolvimento (PostgreSQL + Mailpit)
@@ -201,14 +214,14 @@ Acesse `http://localhost:4200` (API em `http://localhost:8080/api/v1/status`). P
 
 | Suíte | Resultado | Referência / Rodada |
 | --- | --- | --- |
-| **Backend (Maven `clean verify`, Java 21 + Testcontainers PostgreSQL 17)** | **121 / 121 aprovados** | Commit `a635b6f` (`2026-12-29`) |
-| **Frontend (Angular Vitest `ng test --watch=false`)** | **54 / 54 aprovados** | Commit `a635b6f` (`2026-12-29`) |
-| **Frontend build de produção (`ng build`)** | **Aprovado** | Commit `a635b6f` (`2026-12-29`) |
-| **Playwright E2E (5 projetos: Chromium, Firefox, WebKit, Android, iPhone)** | **166 / 166 execuções** (`62` casos únicos em `19` arquivos, `0` falhas, `0` reexecuções) | Commit `a635b6f` (`2026-12-29`) |
-| **Scripts Python (`unittest`: importador + backups + HMAC)** | **15 / 15 aprovados** | Última validação na manutenção `V22` (`6a2262b`, `2026-12-28`) |
-| **Composição Docker + jornadas + backup/restore isolado** | **Aprovado** | Última validação na manutenção `V22` (`6a2262b`, `2026-12-28`) |
+| **Backend (Maven `clean verify`, Java 21 + Testcontainers PostgreSQL 17)** | **124 / 124 aprovados** (inclui `TesteDisponibilidadeCursos` em `America/Sao_Paulo`, preservação de metas e contagem dinâmica) | Branch `feat/tutorial-e-temas` (`2026-12-29`) |
+| **Frontend (Angular Vitest `ng test --watch=false`)** | **61 / 61 aprovados** (inclui `tema.spec.ts`, tutorial, orientação inicial, contagem dinâmica e ofertas encerradas no plano) | Branch `feat/tutorial-e-temas` (`2026-12-29`) |
+| **Frontend build de produção (`ng build`)** | **Aprovado** | Branch `feat/tutorial-e-temas` (`2026-12-29`) |
+| **Playwright E2E (5 projetos: Chromium, Firefox, WebKit, Android, iPhone)** | **176 / 176 execuções** (`64` casos únicos em `20` arquivos, incluindo `tutorial-e-temas.spec.ts` e contagem dinâmica em `cursos.spec.ts`) | Branch `feat/tutorial-e-temas` (`2026-12-29`) |
+| **Scripts Python (`unittest`: importador + backups + HMAC + auditoria de catálogo)** | **18 / 18 aprovados** | Branch `feat/tutorial-e-temas` (`2026-12-29`) |
+| **Composição Docker + jornadas + backup/restore isolado** | **Aprovado** | Branch `feat/tutorial-e-temas` (`2026-12-29`) |
 
-> *Nota metodológica:* as suítes Maven, Angular e Playwright foram executadas no commit funcional atual (`a635b6f`); as suítes Python, `validar_composicao.py` e o ensaio completo de restauração isolada do Google Drive foram executados na validação operacional `V22` (`6a2262b`), sem alterações posteriores nos scripts Python ou na composição Docker.
+> *Nota metodológica:* todas as suítes acima (`124` Maven, `61` Angular, `18` Python, `validar_composicao.py` e `176/176` Playwright nos 5 projetos) foram executadas integralmente na branch `feat/tutorial-e-temas` após os ajustes de tutorial, temas e disponibilidade do catálogo. O ensaio completo de restauração isolada a partir do Google Drive foi validado em produção na entrega `V22` (`6a2262b`).
 
 ```powershell
 # Backend (em backend/, com Java 21 e Docker ativos)
@@ -222,7 +235,7 @@ npm.cmd run build
 py -3 -B -m unittest discover -s scripts/testes -v
 py -3 -B -m scripts.testes.validar_composicao
 
-# Suíte End-to-End Playwright (62 casos únicos / 166 execuções em 5 projetos)
+# Suíte End-to-End Playwright (64 casos únicos / 176 execuções em 5 projetos)
 py -3 -B scripts/testes/ambiente_e2e.py up
 Set-Location frontend; npm.cmd run e2e
 Set-Location ..; py -3 -B scripts/testes/ambiente_e2e.py down
@@ -232,7 +245,7 @@ Set-Location ..; py -3 -B scripts/testes/ambiente_e2e.py down
 
 ## Documentação técnica
 
-- **Arquitetura e dados:** [Arquitetura](docs/arquitetura.md) · [Modelo de dados (`V1`–`V22`)](docs/modelo-dados.md) · [API REST](docs/api.md) · [Jornadas profissionais](docs/jornadas.md) · [Normalização das afinidades](docs/normalizacao-afinidades.md)
+- **Arquitetura e dados:** [Arquitetura](docs/arquitetura.md) · [Modelo de dados (`V1`–`V22`)](docs/modelo-dados.md) · [API REST](docs/api.md) · [Jornadas profissionais](docs/jornadas.md) · [Guia da usuária (`/como-usar`)](docs/guia-da-usuaria.md) · [Normalização das afinidades](docs/normalizacao-afinidades.md)
 - **Currículos e catálogo:** [Análise de currículo](docs/analise-curriculo.md) · [Gerador de currículo](docs/gerador-curriculo.md) · [Importação do catálogo](docs/importacao-catalogo.md) · [Disponibilidade de ofertas](docs/disponibilidade-ofertas-cursos.md) · [Pesquisa PUCRS (futura)](docs/ampliacao-catalogo-pucrs.md)
 - **Operação, segurança e integrações:** [Segurança e privacidade](docs/seguranca-e-privacidade.md) · [Integração Jooble](docs/integracao-jooble.md) · [Manual de produção (VPS)](docs/deploy.md) · [Backup externo criptografado](docs/backup-externo-criptografado.md) · [Correção de sessão e questionário](docs/correcao-sessao-e-questionario.md) · [Revisão de segurança](docs/revisao-seguranca.md)
 - **Qualidade e auditorias:** [Estratégia de testes](docs/testes.md) · [Testes E2E Playwright](docs/testes-e2e-playwright.md) · [Matriz de cobertura E2E](docs/matriz-cobertura-e2e.md) · [Relatório de auditoria funcional (histórico 26/12/2026)](docs/relatorio-auditoria-funcional.md)
