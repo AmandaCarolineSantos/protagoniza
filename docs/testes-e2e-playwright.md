@@ -41,6 +41,7 @@ frontend/
       jornadas.spec.ts
       responsividade.spec.ts
       resiliencia.spec.ts
+      tutorial-e-temas.spec.ts
 ```
 
 ## 3. Ambiente isolado de testes (`ambiente_e2e.py`)
@@ -68,11 +69,11 @@ Configurados em `frontend/playwright.config.ts`:
 
 | Projeto Playwright | Motor / Emulação | Escopo |
 | --- | --- | --- |
-| `chromium-desktop` | Chromium (`1280×800`) | Suíte completa (todos os 19 arquivos, 62 casos únicos) |
-| `firefox-desktop` | Firefox (`1280×800`) | Fluxos críticos (navegação, auth, sessão, orientação, metas, jornadas, responsividade — 31 casos) |
-| `webkit-desktop` | WebKit (`1280×800`) | Fluxos críticos (navegação, auth, sessão, orientação, metas, jornadas, responsividade — 31 casos) |
-| `android-emulado` | Chromium emulado `360×800`, `hasTouch: true` | Fluxos críticos mobile (navegação, orientação, metas, cursos, responsividade — 21 casos) |
-| `iphone-emulado` | WebKit emulado `390×844`, `hasTouch: true` | Fluxos críticos mobile (navegação, orientação, metas, cursos, responsividade — 21 casos) |
+| `chromium-desktop` | Chromium (`1280×800`) | Suíte completa (todos os 20 arquivos, 64 casos únicos) |
+| `firefox-desktop` | Firefox (`1280×800`) | Fluxos críticos (navegação, auth, sessão, orientação, metas, jornadas, responsividade, tutorial e temas — 33 casos) |
+| `webkit-desktop` | WebKit (`1280×800`) | Fluxos críticos (navegação, auth, sessão, orientação, metas, jornadas, responsividade, tutorial e temas — 33 casos) |
+| `android-emulado` | Chromium emulado `360×800`, `hasTouch: true` | Fluxos críticos mobile (navegação, orientação, metas, cursos, responsividade, tutorial e temas — 23 casos) |
+| `iphone-emulado` | WebKit emulado `390×844`, `hasTouch: true` | Fluxos críticos mobile (navegação, orientação, metas, cursos, responsividade, tutorial e temas — 23 casos) |
 
 > **Transparência metodológica:** `webkit-desktop` e `iphone-emulado` utilizam o motor WebKit do Playwright em Windows e emulação de viewport/toque — não substituem testes em Safari real no macOS/iOS nem em aparelhos físicos.
 
@@ -89,10 +90,10 @@ py -3 -B scripts/testes/ambiente_e2e.py up
 2. Executar a suíte Playwright (a partir de `frontend/`):
 
 ```powershell
-# Todos os 5 projetos (166 execuções)
+# Todos os 5 projetos (176 execuções)
 npm run e2e
 
-# Apenas Chromium desktop (62 casos únicos)
+# Apenas Chromium desktop (64 casos únicos)
 npm run e2e:chromium
 
 # Abrir relatório HTML local após execução

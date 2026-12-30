@@ -1,6 +1,6 @@
 # Matriz de Cobertura E2E — Protagoniza
 
-Mapeamento entre os 19 arquivos de teste em `frontend/e2e/tests/`, as funcionalidades auditadas, os cenários reais vs. simulados (`page.route`) e os projetos Playwright em que cada arquivo é executado (`62` casos únicos / `166` execuções nos 5 projetos, última rodada `166/166` em `a635b6f`).
+Mapeamento entre os 20 arquivos de teste em `frontend/e2e/tests/`, as funcionalidades auditadas, os cenários reais vs. simulados (`page.route`) e os projetos Playwright em que cada arquivo é executado (`64` casos únicos / `176` execuções nos 5 projetos).
 
 ## 1. Resumo por arquivo de teste
 
@@ -17,7 +17,7 @@ Mapeamento entre os 19 arquivos de teste em `frontend/e2e/tests/`, as funcionali
 | `competencias.spec.ts` | 2 | `chromium-desktop` | 100% real | Busca, seleção manual, estado vazio, salvar, F5, remoção sem duplicidade |
 | `orientacao.spec.ts` | 6 | Todos os 5 | Real + `[MOCK]` 401/503 | 24×4 perguntas, progresso parcial + F5 + relogin, 8 áreas 0..100 + disclaimer, revisão c/ versão elevada, cliques rápidos, 401/503, reinício |
 | `plano.spec.ts` | 4 | `chromium-desktop` | 100% real | Sem profissão, estimativa horas/semanas, geração idempotente de metas, 0h/sem, 5/5 confirmadas, **validação programática das 80 profissões × 5 competências** |
-| `cursos.spec.ts` | 3 | `chromium-desktop`, `android-emulado`, `iphone-emulado` | 100% real | 7 instituições (220 cursos, incluindo Curso em Vídeo), filtros individuais/combinados, limpar filtros, estado vazio, metadados, HTTPS + `target="_blank"` + `rel="noopener noreferrer"` |
+| `cursos.spec.ts` | 3 | `chromium-desktop`, `android-emulado`, `iphone-emulado` | 100% real | 7 instituições (220 cursos, incluindo Curso em Vídeo), contagem dinâmica de ofertas disponíveis/cadastradas, filtros individuais/combinados, limpar filtros, estado vazio, metadados, HTTPS + `target="_blank"` + `rel="noopener noreferrer"` |
 | `oportunidades.spec.ts` | 3 | `chromium-desktop` | Real + `[MOCK]` Jooble | Sem profissão, termo manual com acentos, links HTTPS Indeed/LinkedIn/Jooble, `503` real (no ambiente E2E onde Jooble fica desativada), mocks de lista c/ e s/ salário, vazio e `429` |
 | `metas.spec.ts` | 5 | Todos os 5 | Real + `[MOCK]` 503 | Estado vazio + exemplos ilustrativos, `+ Nova meta`, validação/limite 255, edição/cancelamento, confirmação de conclusão, 100% progresso, separação plano vs. pessoais, atalho `/plano`, filtros globais e ordenação com `>20` metas (múltiplas páginas), preservação de texto em `503` e formulário mobile (`360×800`) |
 | `privacidade.spec.ts` | 2 | `chromium-desktop` | 100% real | `/privacidade` definitivo (**Amanda Sá**, `mailto:protagoniza.carreiras@gmail.com`, Jooble ativa, transferência internacional, retenções 30d/7d), exclusão de conta (senha errada 403, cancelar, confirmar) preservando catálogo |
@@ -25,11 +25,12 @@ Mapeamento entre os 19 arquivos de teste em `frontend/e2e/tests/`, as funcionali
 | `jornadas.spec.ts` | 5 | Todos os 5 | 100% real | 5 jornadas ponta a ponta: Primeiro emprego, Recolocação, Transição, Recuperação do questionário, Segurança e privacidade |
 | `responsividade.spec.ts` | 6 | `chromium-desktop`, `firefox-desktop`, `webkit-desktop` | 100% real | 5 viewports (`1920×1080`, `1280×800`, `768×1024`, `390×844`, `360×800`) em 9 telas sem rolagem horizontal + foco por teclado (`Tab`) e labels |
 | `resiliencia.spec.ts` | 3 | `chromium-desktop` | `[MOCK]` rede/503/401 | 503 no refresh sem derrubar para `/entrar`, POST não idempotente não duplicado após 401, queda e recuperação de conexão |
-| **Total** | **62** | **166 execuções nos 5 projetos** | **53 reais / 9 com interceptação controlada** | **100% das áreas funcionais (`V1`–`V22`), `BUG-E2E-001`, currículo inteligente, metas refinadas e política de senhas `12`–`128`** |
+| `tutorial-e-temas.spec.ts` | 2 | Todos os 5 | 100% real | Alternância claro/escuro/automático por mouse e teclado, persistência após F5/logout/login, orientação inicial (conhecer/dispensar/reabrir), `/como-usar` (3 jornadas, 14 passos, imagens, atalhos) e responsividade em ambos os temas |
+| **Total** | **64** | **176 execuções nos 5 projetos** | **55 reais / 9 com interceptação controlada** | **100% das áreas funcionais (`V1`–`V22`), `BUG-E2E-001`, currículo inteligente, metas refinadas, política de senhas `12`–`128`, tutorial e temas** |
 
 ## 2. Cenários explicitamente simulados (`page.route`)
 
-Todos os demais 53 casos únicos operam exclusivamente contra a aplicação real, API real e PostgreSQL 17 real. Interceptações de rede foram restritas aos 9 cenários abaixo, nos quais o objetivo é validar falhas externas ou condições de borda:
+Todos os demais 55 casos únicos operam exclusivamente contra a aplicação real, API real e PostgreSQL 17 real. Interceptações de rede foram restritas aos 9 cenários abaixo, nos quais o objetivo é validar falhas externas ou condições de borda:
 
 1. `sessao.spec.ts` — 401 simulado em `/api/v1/profile/me` (teste 1), 503/401 simulados em `/api/v1/opportunities`, `/api/v1/goals/progress` e `/api/v1/auth/refresh` (teste 3), e segundo 401 contínuo em `/api/v1/goals/progress` após refresh real (teste 5). *(O teste 4 valida revogação real ponta a ponta via Mailpit + backend + PostgreSQL sem nenhum mock.)*
 2. `orientacao.spec.ts` — 401 simulado no `PUT /api/v1/orientacao/respostas/*` (teste 5) e 503 simulado no `PUT /api/v1/orientacao/respostas/*` (teste 6).

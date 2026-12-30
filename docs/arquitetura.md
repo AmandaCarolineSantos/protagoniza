@@ -27,7 +27,8 @@ flowchart LR
   - `capacitacao/` — plano personalizado, catálogo de cursos gratuitos, prazos de inscrição e oportunidades.
   - `metas/` — metas pessoais e do plano, conclusão e percentual de progresso.
   - `privacidade/` — rota pública `/privacidade`.
-  - `compartilhado/` — layouts público e privado (`LayoutPublico`, `LayoutPrivado`) e ícones SVG.
+  - `tutorial/` — página pública `/como-usar` com guia passo a passo de 14 recursos e explicação das 3 jornadas.
+  - `compartilhado/` — layouts público e privado (`LayoutPublico`, `LayoutPrivado`), ícones SVG (`Icone`), serviço centralizado de tema (`ServicoTema`, `claro` / `escuro` / `auto` com persistência em `localStorage` e reação a `prefers-color-scheme`) e componente `SeletorTema`. O script síncrono `public/tema-inicial.js` (carregado em `index.html`, compatível com CSP `'self'`) aplica `data-tema` e `color-scheme` antes da primeira renderização para evitar flash de cores incorretas.
 - **Sessão:** o access token JWT (15 min) permanece apenas em memória no serviço `Sessao` (nunca em `localStorage`/`sessionStorage`) e é enviado via `Authorization: Bearer <token>`. A renovação silenciosa usa cookie `HttpOnly` (`SameSite=Strict`, `Secure` em produção, `Path=/api/v1`) com refresh token opaco rotativo e cabeçalho CSRF `X-Protagoniza-Sessao: 1`, com sincronização entre abas via `BroadcastChannel`.
 
 ## Backend Java 21 e Spring Boot (`backend/`)
@@ -41,8 +42,8 @@ O código sob `br.com.protagoniza` é organizado por funcionalidade, com injeç�
 | `curriculo` | Validação e análise local de PDF (`.pdf`, assinatura `%PDF-`, ≤ 2 MiB, ≤ 10 páginas), extração estruturada, importação de experiências, geração A4 em PDF (*Meu currículo*) e limitação de envios (`429`) |
 | `catalogo` | Consulta paginada das 8 áreas, 80 profissões e 200 competências (com 630 sinônimos aprovados) |
 | `orientacao` | Questionário de 24 perguntas × 4 alternativas, persistência de progresso/respostas (`V15`), soma de pesos (`0..3`) e normalização `0..100` (`NormalizacaoAfinidade`) |
-| `plano` | Identificação de competências faltantes, recomendação de cursos gratuitos, estimativa de tempo sem duplicação e geração idempotente de metas |
-| `curso` | Catálogo paginado de 220 cursos gratuitos (7 instituições) com filtro por competência, instituição, certificado e disponibilidade |
+| `plano` | Identificação de competências faltantes, recomendação apenas de cursos gratuitos com inscrições abertas (`America/Sao_Paulo`), sinalização de competências com ofertas encerradas (`skillsWithExpiredOffers`), estimativa de tempo sem duplicação e geração idempotente de metas preservadas |
+| `curso` | Catálogo paginado de 220 cursos gratuitos (7 instituições) com filtro por competência, instituição, certificado e disponibilidade automática (`enrollment_deadline` em `America/Sao_Paulo`), contagem dinâmica real (`total`) e lista dinâmica de instituições com ofertas abertas |
 | `meta` | CRUD de metas pessoais, separação entre metas do plano e pessoais, conclusão e cálculo global de progresso por usuária |
 | `oportunidade` | Integração REST ativa em produção com Jooble Brasil, timeouts configuráveis, bloqueio de busca simultânea (`429`) e cota diária persistente em PostgreSQL (`V22`) |
 | `situacao` | Endpoint público de status (`GET /api/v1/status`) |

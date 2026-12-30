@@ -1,6 +1,6 @@
 # Jornadas profissionais no Protagoniza
 
-O Protagoniza atende três jornadas principais, todas operando sobre o mesmo catálogo de 8 áreas, 80 profissões, 200 competências, 630 sinônimos e 220 cursos gratuitos cadastrados (7 instituições), sem regras fixas codificadas por profissão. O progresso e o resultado do questionário de orientação são persistidos automaticamente no PostgreSQL (`V15`), e a sessão é renovada de forma segura via refresh token rotativo (`V16`), permitindo retomar o preenchimento mesmo após atualização da página ou novo login.
+O Protagoniza atende três jornadas principais, todas operando sobre o mesmo catálogo de 8 áreas, 80 profissões, 200 competências, 630 sinônimos e 220 cursos gratuitos cadastrados (7 instituições), sem regras fixas codificadas por profissão e sem obrigar uma ordem rígida entre etapas. A plataforma oferece ainda a página pública `/como-usar` (ver [guia-da-usuaria.md](guia-da-usuaria.md)) e um painel opcional de boas-vindas no primeiro acesso autenticado em `/visao-geral` (dispensável e reabrível a qualquer momento). O progresso e o resultado do questionário de orientação são persistidos automaticamente no PostgreSQL (`V15`), e a sessão é renovada de forma segura via refresh token rotativo (`V16`), permitindo retomar o preenchimento mesmo após atualização da página ou novo login.
 
 ## Fluxo de decisão das três jornadas
 

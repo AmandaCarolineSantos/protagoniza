@@ -89,15 +89,15 @@ Exemplo de resposta — `POST /api/v1/orientacao/afinidades`:
 | `GET` | `/api/v1/catalog/areas` | JWT | `200` | Lista paginada das áreas profissionais (`page`) |
 | `GET` | `/api/v1/catalog/areas/{id}/professions` | JWT | `200` | Lista paginada das profissões da área (`page`) |
 | `GET` | `/api/v1/catalog/skills` | JWT | `200` | Busca competências por nome ou sinônimo (`q`, `page`) |
-| `GET` | `/api/v1/courses` | JWT | `200` | Lista paginada de cursos gratuitos com filtros combináveis (`skillId`, `institution`, `freeCertificate`, `availableOnly` padrão `true`, `page`), retornando `durationMinutes`, `certificateType`, `enrollmentDeadline`, `enrollmentOpen`, `language` e `lastVerifiedAt` |
-| `GET` | `/api/v1/courses/institutions` | JWT | `200` | Lista ordenada das instituições com cursos gratuitos cadastrados (`{"items":[...]}`) |
+| `GET` | `/api/v1/courses` | JWT | `200` | Lista paginada de cursos gratuitos com filtros combináveis (`skillId`, `institution`, `freeCertificate`, `availableOnly` padrão `true` avaliado no fuso `America/Sao_Paulo`, `page`), retornando `items`, `hasNext`, `total` (contagem real filtrada), `durationMinutes`, `certificateType`, `enrollmentDeadline`, `enrollmentOpen`, `language` e `lastVerifiedAt` |
+| `GET` | `/api/v1/courses/institutions` | JWT | `200` | Lista ordenada das instituições com cursos gratuitos (`availableOnly` padrão `true` retorna apenas instituições com ofertas abertas; `availableOnly=false` inclui todas as cadastradas) |
 
 ## 7. Plano personalizado
 
 | Método | Rota | Auth | Status | Finalidade |
 | --- | --- | --- | --- | --- |
-| `GET` | `/api/v1/plans/preview` | JWT | `200` / `409` | Retorna `target`, `existingSkills`, `missingSkills`, `courses` gratuitos associados e `goals` do plano |
-| `POST` | `/api/v1/plans` | JWT | `200` / `409` | Cria (ou reutiliza) o plano da profissão desejada e gera metas de forma idempotente para cada competência faltante (inclusive as sem cursos) |
+| `GET` | `/api/v1/plans/preview` | JWT | `200` / `409` | Retorna `target`, `existingSkills`, `missingSkills`, `courses` gratuitos disponíveis no momento (`enrollment_deadline` aberto em `America/Sao_Paulo`), `goals` preservadas e `skillsWithExpiredOffers` (IDs de competências faltantes que possuem ofertas encerradas) |
+| `POST` | `/api/v1/plans` | JWT | `200` / `409` | Cria (ou reutiliza) o plano da profissão desejada e gera metas de forma idempotente para cada competência faltante (inclusive as sem cursos disponíveis), preservando metas anteriores |
 | `POST` | `/api/v1/plans/preview/estimate` | JWT | `200` / `400` | Recebe `{"courseIds":[...]}` (deduplica IDs repetidos) e devolve `{ "totalMinutes", "estimatedWeeks" }` |
 
 ## 8. Metas e progresso
