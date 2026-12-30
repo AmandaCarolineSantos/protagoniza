@@ -1,6 +1,7 @@
 # Estratégia de Backup Externo Criptografado (Custo Zero)
 
-## 1. Arquitetura escolhida
+## 1. Arquitetura em produção (ativa e validada)
+- **Status atual:** ativo na VPS HostGator via cron diário (`03:15`) com remote `gdrive-protagoniza:backups-protagoniza` (credencial OAuth própria, escopo restrito `drive.file`). O ciclo completo de upload, download, verificação de integridade/autenticidade (`SHA-256` + `HMAC-SHA256`), descriptografia e restauração em PostgreSQL 17 isolado foi validado em produção (`2026-12-28`).
 - **Armazenamento externo:** pasta dedicada em **Google Drive** da conta oficial do projeto (`protagoniza.carreiras@gmail.com`), sem custos adicionais (15 GB gratuitos).
 - **Transferência:** `rclone` (CLI open-source, sem custo, instalado na VPS Ubuntu 22.04).
 - **Criptografia autenticada antes de sair da VPS (Encrypt-then-MAC):** `openssl enc -aes-256-cbc -pbkdf2 -iter 200000 -salt` combinada com tag de autenticidade **HMAC-SHA256** (`openssl dgst -sha256 -mac HMAC`) gerada sobre o arquivo cifrado `.enc` (além de `.sha256` do cifrado e `.plain.sha256` do original). Qualquer adulteração de 1 byte no arquivo cifrado invalida o `.hmac` e interrompe a restauração antes da descriptografia.
@@ -45,24 +46,33 @@ rclone config
 
 ---
 
-## 3. Procedimento de recuperação, descriptografia e restauração (independente da VPS)
+## 3. Procedimento de recuperação, verificação HMAC, descriptografia e restauração (independente da VPS)
+
+> **Regra de segurança obrigatória (Encrypt-then-MAC):** **sempre** verifique o arquivo `.hmac` antes de executar `openssl enc -d`. Se o HMAC divergir, interrompa imediatamente o procedimento e trate o arquivo como adulterado ou corrompido.
 
 ```bash
-# 1. Baixar o backup cifrado e os checksums do Google Drive
+# 1. Baixar o backup cifrado, o HMAC e os checksums do Google Drive
 rclone copy gdrive-protagoniza:backups-protagoniza ./recuperacao --include "*<TIMESTAMP>*"
 
-# 2. Validar integridade do arquivo cifrado
-(cd ./recuperacao && sha256sum -c protagoniza_auto_<TIMESTAMP>.dump.enc.sha256)
+# 2. Validar integridade (SHA-256) e autenticidade (HMAC-SHA256) do arquivo cifrado ANTES de descriptografar
+KEY=/caminho/seguro/backup.key
+ENC=./recuperacao/protagoniza_auto_<TIMESTAMP>.dump.enc
 
-# 3. Descriptografar usando a chave recuperada do cofre pessoal
+(cd ./recuperacao && sha256sum -c protagoniza_auto_<TIMESTAMP>.dump.enc.sha256)
+HMAC_ESPERADO="$(cat "${ENC}.hmac")"
+HMAC_CALCULADO="$(openssl dgst -sha256 -mac HMAC -macopt "key:$(cat "${KEY}")" -r "${ENC}" | awk '{print $1}')"
+test "${HMAC_ESPERADO}" = "${HMAC_CALCULADO}" || { echo "ERRO: HMAC invalido — abortando descriptografia"; exit 1; }
+
+# 3. Somente apos confirmar SHA-256 e HMAC, descriptografar com a chave recuperada do cofre pessoal
 openssl enc -d -aes-256-cbc -pbkdf2 -iter 200000 \
-  -in ./recuperacao/protagoniza_auto_<TIMESTAMP>.dump.enc \
+  -in "${ENC}" \
   -out ./recuperacao/protagoniza_auto_<TIMESTAMP>.dump \
-  -pass file:/caminho/seguro/backup.key
+  -pass "file:${KEY}"
 
 # 4. Validar integridade do .dump descriptografado (comparando com .plain.sha256)
-sha256sum ./recuperacao/protagoniza_auto_<TIMESTAMP>.dump
-cat ./recuperacao/protagoniza_auto_<TIMESTAMP>.dump.plain.sha256
+PLAIN_ESPERADO="$(awk '{print $1}' ./recuperacao/protagoniza_auto_<TIMESTAMP>.dump.plain.sha256)"
+PLAIN_CALCULADO="$(sha256sum ./recuperacao/protagoniza_auto_<TIMESTAMP>.dump | awk '{print $1}')"
+test "${PLAIN_ESPERADO}" = "${PLAIN_CALCULADO}" || { echo "ERRO: SHA-256 do dump divergente"; exit 1; }
 
 # 5. Repetir passos 2–4 para exclusoes_auto_<TIMESTAMP>.jsonl.enc (quando presente)
 

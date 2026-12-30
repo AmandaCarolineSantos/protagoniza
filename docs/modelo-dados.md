@@ -1,6 +1,6 @@
 # Modelo de dados do Protagoniza
 
-O banco de dados PostgreSQL 17 é gerenciado exclusivamente por migrations Flyway (`V1` a `V19`), sem geração automática de esquema pelo Hibernate (`ddl-auto: validate`).
+O banco de dados PostgreSQL 17 é gerenciado exclusivamente por migrations Flyway (`V1` a `V22`), sem geração automática de esquema pelo Hibernate (`ddl-auto: validate`).
 
 ## Diagrama entidade-relacionamento
 
@@ -11,6 +11,7 @@ erDiagram
     user_accounts ||--o{ revoked_access_tokens : "revoga"
     user_accounts ||--o{ auth_sessions : "renova_sessao"
     user_accounts ||--o| resume_upload_limits : "limita"
+    user_accounts ||--o{ jooble_user_daily_usage : "cota_diaria_conta"
     user_accounts ||--o| guidance_progress : "preenche"
     guidance_progress ||--o{ guidance_answers : "armazena"
     guidance_progress ||--o{ guidance_results : "consolida"
@@ -41,24 +42,30 @@ erDiagram
     career_areas ||--o{ professional_profiles : "area_anterior_ou_desejada"
     professions ||--o{ professional_profiles : "profissao_desejada"
     professions ||--o{ development_plans : "alvo_do_plano"
+
+    jooble_daily_usage {
+        date usage_date PK
+        integer request_count
+    }
 ```
 
 ## Separação entre catálogo compartilhado e dados pessoais
 
 ### Dados compartilhados do catálogo (preservados em exclusões de conta)
 
-| Tabela | Descrição | Quantitativo atual (`V9`–`V10`) |
+| Tabela | Descrição | Quantitativo atual (`V1`–`V22`) |
 | --- | --- | ---: |
 | `career_areas` | Áreas profissionais aprovadas | 8 |
 | `professions` | Profissões vinculadas às áreas (`UNIQUE (career_area_id, name)`) | 80 |
-| `skills` | Competências técnicas e comportamentais reutilizáveis (`UNIQUE (name)`) | 165 |
-| `skill_synonyms` | Sinônimos aprovados para busca e leitura de currículo (`V3`, `V17`, `V19`) | 574 (165/165 competências) |
+| `skills` | Competências técnicas e comportamentais reutilizáveis (`UNIQUE (name)`) — 165 essenciais + 35 tecnologias de TI (`V20`) | 200 |
+| `skill_synonyms` | Sinônimos aprovados para busca e leitura de currículo (`V3`, `V17`, `V19`, `V20`, `V21`) | 630 |
 | `profession_skills` | Vínculos profissão–competência (exatamente 5 por profissão) | 400 |
-| `courses` | Cursos gratuitos (`is_free`, `duration_minutes > 0`, `certificate_type`, `enrollment_deadline`, `language`, `last_verified_at`) | 150 (6 instituições) |
-| `course_skills` | Vínculos curso–competência (146 competências cobertas — 88,5%; 19 sem curso) | 367 |
+| `courses` | Cursos gratuitos (`is_free`, `duration_minutes > 0`, `certificate_type`, `enrollment_deadline`, `language`, `last_verified_at`) | 220 (7 instituições) |
+| `course_skills` | Vínculos curso–competência (**182** competências cobertas — 91,0%; **18** sem curso — 9,0%) | 593 |
 | `guidance_questions` | Perguntas vocacionais (`active = true`) | 24 |
 | `guidance_options` | Alternativas por pergunta (4 por pergunta ativa) | 96 |
 | `guidance_option_weights` | Pesos por alternativa e área (`CHECK (points BETWEEN 0 AND 3)`) | 192 |
+| `jooble_daily_usage` | Contador global agregado de consultas diárias à API Jooble em UTC (`V22`, sem identificação pessoal) | Operacional |
 
 ### Dados pessoais e de sessão (eliminados em cascata na exclusão da conta)
 
@@ -81,9 +88,10 @@ erDiagram
 | `personal_certifications` | `N:1` com `professional_profiles` (`ON DELETE CASCADE`, `V18`) | Cursos e certificações declarados pela usuária (separados do catálogo de cursos do Protagoniza) |
 | `user_languages` | `N:1` com `professional_profiles` (`ON DELETE CASCADE`, `V18`) | Idioma e proficiência informada pela usuária (`BASICO`..`NATIVO`) |
 | `resume_configs` | `1:1` com `professional_profiles` (`ON DELETE CASCADE`, `V18`) | Preferências de montagem de `Meu currículo` (modelo, contato opcional, objetivo, resumo, links, projetos e visibilidade de seções; sem armazenar PDFs) |
+| `jooble_user_daily_usage` | `N:1` com `user_accounts` (`ON DELETE CASCADE`, `V22`) | Contador diário individual de consultas à API Jooble em UTC (limpo automaticamente para dias anteriores e eliminado em cascata na exclusão da conta) |
 
 ## Integridade referencial, metas e exclusão transacional
 
-- **Exclusão da conta (`V12`, `V15`, `V16`):** `DELETE FROM user_accounts WHERE id = :userId` executa em transação e aciona `ON DELETE CASCADE` em todas as tabelas pessoais vinculadas à conta (incluindo `guidance_progress`, `guidance_answers`, `guidance_results` e `auth_sessions`), sem tocar em `career_areas`, `professions`, `skills`, `courses` ou `guidance_questions`/`guidance_options`/`guidance_option_weights`.
+- **Exclusão da conta (`V12`, `V15`, `V16`, `V18`, `V22`):** `DELETE FROM user_accounts WHERE id = :userId` executa em transação e aciona `ON DELETE CASCADE` em todas as tabelas pessoais vinculadas à conta (incluindo `guidance_progress`, `guidance_answers`, `guidance_results`, `auth_sessions`, seções de currículo e `jooble_user_daily_usage`), sem tocar no catálogo compartilhado nem no contador global agregado `jooble_daily_usage`.
 - **Metas e progresso:** metas pessoais possuem `development_plan_id = NULL` e podem ser renomeadas e concluídas; metas geradas pelo plano vinculam-se ao plano da profissão desejada, são criadas de forma idempotente (evitando duplicidades por título no mesmo plano) e entram no cálculo unificado de progresso (`completed / total`).
-- **Histórico de migrations:** `V1` (esquema inicial), `V2` (disponibilidade semanal `0`), `V3` (sinônimos), `V4` (8 áreas e 80 profissões), `V5` (questionário), `V6` (`is_free`), `V7` (recuperação de senha), `V8` (`certificate_type` e `points BETWEEN 0 AND 3`), `V9` (catálogo definitivo de 1.125 registros), `V10` (`enrollment_deadline` das 28 ofertas IFRS 2026B), `V11` (remoção de `age`), `V12` (exclusão em cascata, revogação de tokens e limite de uploads), `V13` (`language` e `last_verified_at` opcionais em `courses`, preservando `NULL` nos 71 cursos anteriores), `V14` (ampliação com 79 cursos gratuitos verificados e 190 vínculos de Fundação Bradesco, Santander Open Academy e Udemy), `V15` (persistência do progresso, respostas e resultados do questionário vocacional), `V16` (sessões de refresh token rotativo com detecção de reuso), `V17` (585 sinônimos aprovados para as 165 competências), `V18` (formação acadêmica, certificações pessoais, idiomas e configuração de `Meu currículo`) e `V19` (remoção das 11 associações ambíguas/duplicadas de sinônimos, consolidando 574 sinônimos ativos).
+- **Histórico de migrations:** `V1` (esquema inicial), `V2` (disponibilidade semanal `0`), `V3` (sinônimos), `V4` (8 áreas e 80 profissões), `V5` (questionário), `V6` (`is_free`), `V7` (recuperação de senha), `V8` (`certificate_type` e `points BETWEEN 0 AND 3`), `V9` (catálogo definitivo de 1.125 registros), `V10` (`enrollment_deadline` das 28 ofertas IFRS 2026B), `V11` (remoção de `age`), `V12` (exclusão em cascata, revogação de tokens e limite de uploads), `V13` (`language` e `last_verified_at` opcionais em `courses`, preservando `NULL` nos 71 cursos anteriores), `V14` (ampliação com 79 cursos gratuitos verificados e 190 vínculos de Fundação Bradesco, Santander Open Academy e Udemy), `V15` (persistência do progresso, respostas e resultados do questionário vocacional), `V16` (sessões de refresh token rotativo com detecção de reuso), `V17` (585 sinônimos aprovados para as 165 competências), `V18` (formação acadêmica, certificações pessoais, idiomas e configuração de `Meu currículo`), `V19` (remoção das 11 associações ambíguas/duplicadas de sinônimos, consolidando 574), `V20` (ampliação de TI com 35 competências independentes, 57 sinônimos, 70 cursos gratuitos incluindo Curso em Vídeo como 7ª instituição e 226 vínculos), `V21` (remoção do sinônimo `TypeScript -> JavaScript`, consolidando 630 sinônimos) e `V22` (controle diário persistente da cota Jooble: `jooble_daily_usage` e `jooble_user_daily_usage`).

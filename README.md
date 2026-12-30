@@ -1,54 +1,74 @@
 # Protagoniza
 
-Plataforma web de orientação profissional, desenvolvimento de competências e acompanhamento de metas voltada para mulheres, desenvolvida no contexto do desafio **Sisters Build — Tech for Women**.
+[![Status em Produção](https://img.shields.io/badge/produ%C3%A7%C3%A3o-online%20(HTTPS)-16A34A)](https://protagoniza.duckdns.org)
+[![Java 21](https://img.shields.io/badge/Java-21-6D28D9)](https://openjdk.org/projects/jdk/21/)
+[![Spring Boot](https://img.shields.io/badge/Spring%20Boot-4.2-6D28D9)](https://spring.io/projects/spring-boot)
+[![Angular 21](https://img.shields.io/badge/Angular-21-6D28D9)](https://angular.dev/)
+[![PostgreSQL 17](https://img.shields.io/badge/PostgreSQL-17-1E293B)](https://www.postgresql.org/)
+[![Flyway V1–V22](https://img.shields.io/badge/Flyway-V1%E2%80%93V22-1E293B)](https://documentation.red-gate.com/fd)
+[![Playwright E2E](https://img.shields.io/badge/Playwright%20E2E-166%2F166-16A34A)](docs/testes-e2e-playwright.md)
 
-> **Autora:** Amanda Caroline Sá da Silva Santos  
+Plataforma web gratuita de **orientação profissional**, **desenvolvimento de competências**, **construção de currículo** e **acompanhamento de metas** voltada para mulheres — desenvolvida no contexto do desafio **Sisters Build — Tech for Women**.
+
+> **Plataforma em produção:** [https://protagoniza.duckdns.org](https://protagoniza.duckdns.org)
+>
+> **Autoria:** Amanda Sá · **Versão funcional implantada:** `a635b6f` · **Migrations:** Flyway `V1`–`V22`
+>
 > **Identidade visual:** Primária `#6D28D9` · Secundária `#A78BFA` · Fundo `#F5F3FF` · Texto `#1E293B` · Progresso `#16A34A`
 
 ---
 
-## Problema, objetivo e público-alvo
+## Problema social, propósito e público-alvo
 
-Muitas mulheres enfrentam barreiras de informação e planejamento ao iniciar a vida profissional, retornar ao mercado após um período de afastamento ou migrar de área. O **Protagoniza** reúne em um único fluxo acessível o mapeamento de afinidades profissionais, a identificação de lacunas de competências, a recomendação de cursos gratuitos verificados e o acompanhamento prático de metas.
+Muitas mulheres enfrentam barreiras de informação, tempo e planejamento ao iniciar a vida profissional, retornar ao mercado após um período de afastamento (como maternidade ou cuidados familiares) ou migrar para uma nova área. O **Protagoniza** reúne, em uma jornada clara, acessível e sem custo, o mapeamento de afinidades profissionais, o diagnóstico de lacunas de competências, a curadoria de cursos gratuitos verificados, a elaboração de currículo em PDF e a busca de oportunidades reais de emprego.
 
-- **Público-alvo:** mulheres em busca do **primeiro emprego**, **recolocação profissional** ou **transição de carreira**.
+### Três jornadas profissionais atendidas
+
+| Jornada | Perfil típico | Como o Protagoniza apoia |
+| --- | --- | --- |
+| **1. Primeiro emprego** (`FIRST_JOB`) | Mulher sem experiência prévia e sem profissão definida | Questionário vocacional de 24 perguntas → afinidades nas 8 áreas (`0`–`100`) → escolha entre 80 profissões → plano de desenvolvimento, cursos gratuitos e currículo *Primeiro emprego* |
+| **2. Recolocação profissional** (`RETURNING_TO_WORK`) | Mulher retornando à área anterior após afastamento | Cadastro opcional de meses de afastamento (sem jamais filtrar ou excluir vagas), registro de experiências, identificação de lacunas de atualização, cursos gratuitos e metas |
+| **3. Transição de carreira** (`CAREER_TRANSITION`) | Mulher migrando para uma nova área ou profissão | Análise local de currículo PDF (descartado após o envio) para aproveitar competências transferíveis, plano sob medida para a nova profissão e busca de vagas |
+
+Detalhes das regras de cálculo e fluxos estão em [docs/jornadas.md](docs/jornadas.md) e [docs/normalizacao-afinidades.md](docs/normalizacao-afinidades.md).
 
 ---
 
 ## Principais funcionalidades
 
-- **Orientação profissional (24 perguntas × 4 alternativas):** salva automaticamente cada resposta e a etapa atual no PostgreSQL, retoma o preenchimento entre acessos, persiste o último resultado normalizado (`0 a 100`) nas 8 áreas com desempate determinístico (sem caráter de diagnóstico psicológico), permite revisar respostas com aviso de recálculo e reiniciar mediante confirmação explícita.
-- **Análise inteligente de currículo PDF e importação de experiências:** extrai texto localmente via Apache PDFBox (até 2 MiB e 10 páginas), reconhece as **200 competências** e os **630 sinônimos aprovados** (`V17` + `V19` + `V20` + `V21`) filtrando menções negativas/futuras, estrutura experiências/formação/certificações/idiomas para revisão e importa experiências sem duplicidades, descartando o PDF original ao fim da análise.
-- **Meu currículo (criação e exportação em PDF):** reúne dados confirmados do perfil, experiências, formação acadêmica, certificações pessoais e idiomas (`V18`), oferece assistente determinístico de escrita (modelos editáveis para primeiro emprego, retorno ao mercado e transição de carreira), pré-visualização ao vivo e exportação A4 com texto selecionável via Apache PDFBox em 3 modelos (*Profissional / ATS*, *Moderno* e *Primeiro emprego*), sem armazenar PDFs gerados no servidor.
-- **Plano de desenvolvimento personalizado (para todas as 80 profissões):** compara as 5 competências exigidas pela profissão desejada com as competências confirmadas pela usuária, lista cursos gratuitos associados, estima o tempo de estudo (sem duplicar cursos repetidos e sem contabilizar carga desconhecida como zero) e gera metas de forma idempotente — inclusive para competências sem cursos cadastrados.
-- **Catálogo de cursos gratuitos:** filtra por competência, diferencia acesso gratuito de situação do certificado (`GRATUITO`, `PAGO`, `NAO_OFERECE`, `NAO_INFORMADO`) e exibe prazos de inscrição quando aplicável.
-- **Metas e visão geral:** criação de metas pessoais, conclusão de metas do plano, barra de progresso consolidada e isolamento completo por usuária.
-- **Oportunidades profissionais:** links públicos seguros (HTTPS) para Indeed, LinkedIn e Jooble, além de integração REST ativa em produção com a API da Jooble Brasil controlada por cota diária persistente em PostgreSQL (`V22`).
-- **Segurança e privacidade:** cadastro com resposta genérica (`202`), JWT de 15 minutos em memória com renovação segura via refresh token rotativo em cookie `HttpOnly`/`SameSite=Strict` (expiração absoluta configurável de 24 h e detecção de reuso), logout com revogação persistente no PostgreSQL, limite de envios de currículo e renovações (`429`), exclusão transacional da própria conta (preservando o catálogo compartilhado) e página pública `/privacidade`.
+- **Orientação profissional (24 perguntas × 4 alternativas):** salva automaticamente cada resposta e a etapa atual no PostgreSQL (`V15`), retoma o preenchimento entre acessos, calcula afinidade normalizada (`0` a `100`) nas 8 áreas com desempate determinístico (sem caráter de diagnóstico psicológico), permite revisar respostas com aviso de recálculo e reiniciar com confirmação explícita.
+- **Análise inteligente de currículo PDF e importação de experiências:** extrai texto localmente via Apache PDFBox (até 2 MiB e 10 páginas), reconhece as **200 competências** e os **630 sinônimos aprovados** (`V17` + `V19` + `V20` + `V21`) filtrando menções negativas/futuras, estrutura experiências, formação, certificações e idiomas para revisão manual e importa experiências sem duplicidades, descartando o PDF original ao término da análise.
+- **Meu currículo (criação e exportação em PDF):** reúne dados confirmados do perfil, experiências, formação acadêmica, certificações pessoais e idiomas (`V18`), oferece assistente determinístico de escrita (modelos editáveis para primeiro emprego, retorno ao mercado e transição), pré-visualização ao vivo e exportação A4 com texto selecionável em **3 modelos** (*Profissional / ATS*, *Moderno* e *Primeiro emprego*), sem armazenar PDFs no servidor.
+- **Plano de desenvolvimento personalizado (80 profissões):** compara as 5 competências exigidas pela profissão desejada com as competências confirmadas pela usuária, recomenda cursos gratuitos verificados, estima o tempo de estudo sem duplicar cursos e gera metas de forma idempotente — inclusive para competências sem cursos cadastrados.
+- **Catálogo de cursos gratuitos (220 cursos / 7 instituições):** filtra por competência, instituição, certificado (`GRATUITO`, `PAGO`, `NAO_OFERECE`, `NAO_INFORMADO`) e disponibilidade, exibindo prazos de inscrição quando aplicável.
+- **Metas e visão geral:** separação clara entre **Metas do meu plano** e **Minhas metas pessoais**, barra de progresso consolidada sobre todas as páginas, edição, filtros globais e isolamento completo por conta.
+- **Oportunidades profissionais (API Jooble ativa em produção):** links públicos HTTPS para Indeed, LinkedIn e Jooble sempre disponíveis, somados à integração REST real com a **Jooble Brasil** controlada por cota diária persistente em PostgreSQL (`V22`: `100` consultas globais/dia e `10`/conta/dia).
 
 ---
 
-## Quantitativos reais do catálogo (`V9`–`V21`)
+## Quantitativos consolidados do catálogo (`V1`–`V22`)
 
-| Item do catálogo | Quantidade |
+| Item do catálogo | Quantidade verificada |
 | --- | ---: |
 | Áreas profissionais | 8 |
 | Profissões | 80 (10 por área) |
 | Competências distintas | 200 (165 essenciais + 35 tecnologias de TI independentes) |
 | Sinônimos aprovados | 630 |
-| Associações profissão–competência | 400 (exatamente 5 por profissão) |
+| Vínculos profissão–competência | 400 (exatamente 5 por profissão) |
 | Perguntas vocacionais ativas | 24 |
 | Alternativas ativas | 96 (4 por pergunta) |
-| Associações de pontuação (`0` a `3`) | 192 |
+| Pesos de afinidade (`0` a `3`) | 192 |
 | Cursos gratuitos cadastrados | 220 (Udemy: 54, EV.G: 48, Fundação Bradesco: 30, IFRS: 28, Curso em Vídeo: 22, Santander Open Academy: 20, Sebrae: 18) |
 | Instituições de ensino | 7 |
-| Associações curso–competência | 593 (182 competências com curso — 91,0%; 18 sem curso) |
+| Vínculos curso–competência | 593 (**182** competências com curso — 91,0%; **18** sem curso — 9,0%) |
+| Modelos de currículo exportáveis | 3 (*Profissional / ATS*, *Moderno*, *Primeiro emprego*) |
+| Migrations Flyway | 22 (`V1`–`V22`) |
 
-> **Cursos cadastrados × ofertas disponíveis:** dos **220 cursos gratuitos cadastrados** (7 instituições), **172** são ofertas contínuas sem prazo de encerramento, **28** pertencem à turma **IFRS 2026B** (inscrições até **31/12/2026**) e **20** ao **Santander Open Academy** (inscrições até **31/03/2027** ou **30/06/2027**), registrados em `enrollment_deadline`. Após o encerramento das 28 ofertas do IFRS em 31/12/2026, permanecem **192 ofertas abertas** cobrindo **167/200 competências (83,5%)**, incluindo **100% das 40 competências essenciais de TI** e **100% das 35 novas tecnologias de TI**. Veja a auditoria de disponibilidade e política de desativação não destrutiva em [docs/disponibilidade-ofertas-cursos.md](docs/disponibilidade-ofertas-cursos.md).
+> **Cursos cadastrados × ofertas com inscrições vigentes:** dos **220 cursos gratuitos cadastrados**, **172** são ofertas contínuas (`enrollment_deadline IS NULL`), **28** pertencem à turma **IFRS 2026B** (inscrições até **31/12/2026**) e **20** ao **Santander Open Academy** (inscrições até **31/03/2027** ou **30/06/2027**). Após `31/12/2026`, permanecem **192 ofertas abertas** cobrindo **167/200 competências (83,5%)**, incluindo **100% das 40 competências essenciais de TI** e **100% das 35 tecnologias de TI independentes**. Detalhes em [docs/disponibilidade-ofertas-cursos.md](docs/disponibilidade-ofertas-cursos.md).
 
 ---
 
-## Capturas reais da aplicação
+## Capturas reais da plataforma
 
 | Página inicial | Resultado de afinidades (8 áreas) |
 | --- | --- |
@@ -58,18 +78,89 @@ Muitas mulheres enfrentam barreiras de informação e planejamento ao iniciar a 
 | --- | --- |
 | ![Plano de desenvolvimento](docs/capturas/plano-desenvolvimento.png) | ![Catálogo de cursos](docs/capturas/catalogo-cursos.png) |
 
+| Meu currículo (desktop) | Oportunidades com Jooble (desktop) |
+| --- | --- |
+| ![Meu currículo](docs/capturas/meu-curriculo-desktop.png) | ![Oportunidades Jooble](docs/capturas/oportunidades-jooble-desktop.png) |
+
 ---
 
-## Stack tecnológica e arquitetura
+## Arquitetura da solução
 
-- **Frontend:** Angular 21 (standalone components, signals, lazy routes), TypeScript, Vitest, Nginx não privilegiado.
-- **Backend:** Java 21, Spring Boot, Spring MVC, Spring Security (JWT + PBKDF2-HMAC-SHA256), Spring Data JPA + `JdbcClient`, Apache PDFBox, Flyway (`V1`–`V22`).
-- **Banco e infraestrutura:** PostgreSQL 17, Docker e Docker Compose, Testcontainers, scripts operacionais e de importação em Python 3 (stdlib).
+```mermaid
+flowchart LR
+    U["Navegador da Usuária<br/>(Desktop / Celular)"] -->|"HTTPS (TLS 1.2+ / Let's Encrypt)"| C["Caddy (Proxy HTTPS na VPS)"]
+    C -->|"127.0.0.1:8088"| N["Nginx não privilegiado<br/>(SPA Angular 21 + Rate Limit)"]
+    N -->|"/api/v1/*"| B["Backend Spring Boot<br/>(Java 21 + PDFBox + Flyway V1–V22)"]
+    B -->|"Rede interna database"| DB[("PostgreSQL 17<br/>(Catálogo + Contas + Cota V22)")]
+    B -->|"Volume isolado"| LEDGER[("exclusoes.jsonl<br/>(Registro de exclusões)")]
+    B -->|"HTTPS REST (ativa em produção)<br/>100/dia global · 10/dia conta"| J["API Jooble Brasil"]
+    B -->|"SMTP STARTTLS (recuperação)"| M["Gmail SMTP"]
+    CRON["Cron diário 03:15<br/>(AES-256-CBC + HMAC-SHA256)"] -->|"rclone (drive.file)"| GD["Google Drive Dedicado<br/>(Retenção 30 dias)"]
+    U -.->|"Nova aba HTTPS"| EXT["Portais de Cursos (7) e Vagas<br/>(Indeed, LinkedIn, Jooble)"]
+```
 
-Documentação detalhada:
-- [Arquitetura](docs/arquitetura.md) · [Modelo de dados](docs/modelo-dados.md) · [API REST](docs/api.md) · [Análise de currículo](docs/analise-curriculo.md) · [Gerador de currículo](docs/gerador-curriculo.md)
-- [Jornadas profissionais](docs/jornadas.md) · [Normalização das afinidades](docs/normalizacao-afinidades.md) · [Importação do catálogo](docs/importacao-catalogo.md)
-- [Estratégia de testes](docs/testes.md) · [Segurança e privacidade](docs/seguranca-e-privacidade.md) · [Correção de sessão e questionário](docs/correcao-sessao-e-questionario.md) · [Integração Jooble](docs/integracao-jooble.md) · [Manual de produção (VPS)](docs/deploy.md)
+### Stack tecnológica
+
+- **Frontend:** Angular 21 (standalone components, signals, lazy routes), TypeScript, Vitest, Playwright Test, Nginx não privilegiado (`1.30-alpine`).
+- **Backend:** Java 21, Spring Boot 4.2, Spring MVC, Spring Security (JWT + `PBKDF2-HMAC-SHA256`), Spring Data JPA + `JdbcClient`, Apache PDFBox, Flyway (`V1`–`V22`).
+- **Banco e infraestrutura:** PostgreSQL 17, Docker e Docker Compose, Caddy (HTTPS automático via Let's Encrypt + DuckDNS), UFW, Testcontainers, `rclone` + OpenSSL, scripts Python 3 (stdlib).
+
+### Estrutura do projeto
+
+```text
+protagoniza/
+├── backend/                  # API REST Java 21 + Spring Boot + Migrations Flyway (V1–V22)
+│   └── src/main/java/br/com/protagoniza/
+│       ├── catalogo/         # Áreas, profissões e competências
+│       ├── conta/            # Cadastro, login, JWT, refresh sessions, recuperação e exclusão
+│       ├── curriculo/        # Análise de PDF, extração estruturada e geração A4 em PDF
+│       ├── curso/            # Catálogo de cursos gratuitos e disponibilidade
+│       ├── meta/             # Metas pessoais/do plano e progresso
+│       ├── oportunidade/     # Integração Jooble Brasil e cota diária persistente (V22)
+│       ├── orientacao/       # Questionário 24×4, persistência (V15) e normalização 0–100
+│       ├── perfil/           # Perfil, experiências, formação, certificações e idiomas
+│       ├── plano/            # Cálculo de lacunas, recomendações e estimativa de tempo
+│       └── situacao/         # Endpoint público /api/v1/status
+├── frontend/                 # SPA Angular 21 + Nginx + suíte Playwright E2E (19 arquivos)
+├── infra/                    # Scripts PostgreSQL (init-role.sh) e logrotate Nginx
+├── scripts/
+│   ├── importar_catalogo.py  # Validador e gerador de migrations a partir de CSVs
+│   ├── operacao/             # Backup local/externo criptografado (HMAC) e gestão de exclusões
+│   └── testes/               # Testes Python, validar_composicao.py e ambiente_e2e.py
+├── docs/                     # Documentação técnica, auditorias, CSVs e capturas
+├── compose.yaml              # Ambiente local de desenvolvimento (PostgreSQL + Mailpit)
+└── compose.vps.yaml          # Composição de produção enxuta (~1,25 GB RAM / 1 vCPU)
+```
+
+---
+
+## Segurança e privacidade
+
+- **Política de senhas padronizada (`a635b6f`):** novas senhas no cadastro e na redefinição exigem **12 a 128 caracteres** (code points Unicode NFC) com mensagem idêntica no frontend e backend (`"Use entre 12 e 128 caracteres."`), preservando o login de todas as contas existentes.
+- **Armazenamento seguro de senhas:** hash `PBKDF2-HMAC-SHA256` (nunca texto puro).
+- **Sessões seguras:** access token JWT de 15 minutos mantido apenas em memória + refresh token rotativo em cookie `HttpOnly`/`SameSite=Strict`/`Secure`, duração máxima de **24 horas**, detecção de reuso com revogação da família (`auth_sessions`, `V16`), cabeçalho CSRF `X-Protagoniza-Sessao: 1` e revogação persistente no logout (`revoked_access_tokens`).
+- **Recuperação de senha por e-mail:** validada em produção via SMTP STARTTLS, com token de uso único (30 min, armazenado apenas como hash SHA-256) e invalidação imediata das sessões anteriores via `password_version`.
+- **Proteção contra abuso:** `limit_req` no Nginx para autenticação (`10r/m`) e uploads (`30r/m`), limite de 5 envios de currículo/60 s por conta no backend (`429`), bloqueio de buscas simultâneas na Jooble (`429`) e `/actuator` bloqueado (`404`) na borda pública.
+- **Currículos PDF:** processados localmente em memória/temporário (até 2 MiB e 10 páginas), descartados ao término sem registro em logs; PDFs exportados em *Meu currículo* também são gerados sob demanda em memória.
+- **Exclusão de conta e aviso definitivo:** exclusão transacional em cascata na base ativa com registro técnico em `exclusoes.jsonl` (volume `vps-privacy-ledger`) para reaplicação em eventuais restaurações; rota pública [`/privacidade`](https://protagoniza.duckdns.org/privacidade) com identificação pública (**Amanda Sá**) e canal oficial `protagoniza.carreiras@gmail.com`.
+
+> **Transparência:** o aviso e a documentação descrevem os controles técnicos implementados e **não constituem declaração de conformidade jurídica integral com a LGPD nem garantia de ausência absoluta de vulnerabilidades**. Veja os detalhes e limites operacionais em [docs/seguranca-e-privacidade.md](docs/seguranca-e-privacidade.md).
+
+---
+
+## Integração com a Jooble
+
+- **Produção (`https://protagoniza.duckdns.org`):** integração REST **ativa** com a Jooble Brasil (`POST https://br.jooble.org/api/{chave}`), enviando apenas termo/profissão, localização e página (sem nome, e-mail, currículo ou tempo de afastamento).
+- **Cota diária persistente (`V22`):** `100` consultas globais/dia e `10` por conta/dia (reset UTC), contabilizadas de forma atômica no PostgreSQL antes da chamada externa (inclusive em timeouts), com timeouts configuráveis (`3 s` conexão / `10 s` leitura), sem retries automáticos e bloqueio de buscas simultâneas por conta (`HTTP 429`).
+- **Links externos preservados:** buscas públicas HTTPS para Indeed, LinkedIn e Jooble permanecem sempre acessíveis mesmo se a cota for atingida ou o provedor oscilar.
+- **Ambientes de teste:** mantêm `PROTAGONIZA_JOOBLE_ENABLED=false` e respostas simuladas (`MockMvc` / `page.route`) para preservar a cota gratuita real. Detalhes em [docs/integracao-jooble.md](docs/integracao-jooble.md).
+
+---
+
+## Hospedagem, deploy e backup externo criptografado
+
+- **Produção:** VPS HostGator (Ubuntu 22.04 LTS, 1 vCPU, 2 GB RAM + 2 GB swap), Docker Compose (`compose.vps.yaml`), PostgreSQL 17 em rede interna isolada, Caddy com HTTPS automático (`Let's Encrypt`) e firewall UFW (`22022`, `80`, `443`).
+- **Backup externo criptografado (custo zero):** rotina diária às `03:15` ([scripts/operacao/backup_externo_criptografado.sh](scripts/operacao/backup_externo_criptografado.sh)) gera `pg_dump -Fc` + cópia de `exclusoes.jsonl`, aplica criptografia autenticada **Encrypt-then-MAC** (`AES-256-CBC` PBKDF2 200.000 iterações + `HMAC-SHA256`) antes de sair da VPS e envia via `rclone` (escopo `drive.file`) para Google Drive dedicado, com expiração automática em **30 dias** (local e remota) e trava contra concorrência (`flock`). Fluxo completo validado ponta a ponta (upload → download → verificação HMAC/SHA-256 → descriptografia → restauração isolada). Veja [docs/deploy.md](docs/deploy.md) e [docs/backup-externo-criptografado.md](docs/backup-externo-criptografado.md).
 
 ---
 
@@ -102,11 +193,22 @@ npm.cmd ci
 npm.cmd start
 ```
 
-Acesse `http://localhost:4200` (a API fica em `http://localhost:8080/api/v1/status`). Opcionalmente, para testar recuperação de senha local com Mailpit, execute `docker compose --profile email up -d --wait mailpit` e configure as variáveis `PROTAGONIZA_RECUPERACAO_*` e `SPRING_MAIL_*` descritas em [docs/deploy.md](docs/deploy.md).
+Acesse `http://localhost:4200` (API em `http://localhost:8080/api/v1/status`). Para testar recuperação de senha localmente com Mailpit, execute `docker compose --profile email up -d --wait mailpit`.
 
 ---
 
-## Como executar os testes
+## Estratégia de testes e resultados registrados
+
+| Suíte | Resultado | Referência / Rodada |
+| --- | --- | --- |
+| **Backend (Maven `clean verify`, Java 21 + Testcontainers PostgreSQL 17)** | **121 / 121 aprovados** | Commit `a635b6f` (`2026-12-29`) |
+| **Frontend (Angular Vitest `ng test --watch=false`)** | **54 / 54 aprovados** | Commit `a635b6f` (`2026-12-29`) |
+| **Frontend build de produção (`ng build`)** | **Aprovado** | Commit `a635b6f` (`2026-12-29`) |
+| **Playwright E2E (5 projetos: Chromium, Firefox, WebKit, Android, iPhone)** | **166 / 166 execuções** (`62` casos únicos em `19` arquivos, `0` falhas, `0` reexecuções) | Commit `a635b6f` (`2026-12-29`) |
+| **Scripts Python (`unittest`: importador + backups + HMAC)** | **15 / 15 aprovados** | Última validação na manutenção `V22` (`6a2262b`, `2026-12-28`) |
+| **Composição Docker + jornadas + backup/restore isolado** | **Aprovado** | Última validação na manutenção `V22` (`6a2262b`, `2026-12-28`) |
+
+> *Nota metodológica:* as suítes Maven, Angular e Playwright foram executadas no commit funcional atual (`a635b6f`); as suítes Python, `validar_composicao.py` e o ensaio completo de restauração isolada do Google Drive foram executados na validação operacional `V22` (`6a2262b`), sem alterações posteriores nos scripts Python ou na composição Docker.
 
 ```powershell
 # Backend (em backend/, com Java 21 e Docker ativos)
@@ -116,23 +218,28 @@ Acesse `http://localhost:4200` (a API fica em `http://localhost:8080/api/v1/stat
 npm.cmd test -- --watch=false
 npm.cmd run build
 
-# Scripts Python (na raiz)
+# Scripts Python e composição Docker (na raiz)
 py -3 -B -m unittest discover -s scripts/testes -v
-
-# Composição Docker isolada + 3 jornadas + backup/restore + reinício
 py -3 -B -m scripts.testes.validar_composicao
 
-# Suíte End-to-End Playwright (59 casos únicos / 161 execuções em 5 navegadores/dispositivos)
+# Suíte End-to-End Playwright (62 casos únicos / 166 execuções em 5 projetos)
 py -3 -B scripts/testes/ambiente_e2e.py up
 Set-Location frontend; npm.cmd run e2e
 Set-Location ..; py -3 -B scripts/testes/ambiente_e2e.py down
 ```
 
-Detalhes da cobertura e resultados da auditoria funcional estão em [docs/testes.md](docs/testes.md), [docs/testes-e2e-playwright.md](docs/testes-e2e-playwright.md) e [docs/relatorio-auditoria-funcional.md](docs/relatorio-auditoria-funcional.md).
+---
+
+## Documentação técnica
+
+- **Arquitetura e dados:** [Arquitetura](docs/arquitetura.md) · [Modelo de dados (`V1`–`V22`)](docs/modelo-dados.md) · [API REST](docs/api.md) · [Jornadas profissionais](docs/jornadas.md) · [Normalização das afinidades](docs/normalizacao-afinidades.md)
+- **Currículos e catálogo:** [Análise de currículo](docs/analise-curriculo.md) · [Gerador de currículo](docs/gerador-curriculo.md) · [Importação do catálogo](docs/importacao-catalogo.md) · [Disponibilidade de ofertas](docs/disponibilidade-ofertas-cursos.md) · [Pesquisa PUCRS (futura)](docs/ampliacao-catalogo-pucrs.md)
+- **Operação, segurança e integrações:** [Segurança e privacidade](docs/seguranca-e-privacidade.md) · [Integração Jooble](docs/integracao-jooble.md) · [Manual de produção (VPS)](docs/deploy.md) · [Backup externo criptografado](docs/backup-externo-criptografado.md) · [Correção de sessão e questionário](docs/correcao-sessao-e-questionario.md) · [Revisão de segurança](docs/revisao-seguranca.md)
+- **Qualidade e auditorias:** [Estratégia de testes](docs/testes.md) · [Testes E2E Playwright](docs/testes-e2e-playwright.md) · [Matriz de cobertura E2E](docs/matriz-cobertura-e2e.md) · [Relatório de auditoria funcional (histórico 26/12/2026)](docs/relatorio-auditoria-funcional.md)
 
 ---
 
-## Limitações conhecidas e melhorias futuras
+## Limitações atuais e melhorias futuras
 
-- **Limitações atuais:** 19 das 200 competências ainda não possuem curso gratuito associado (suas metas continuam sendo geradas normalmente); 28 ofertas do IFRS vencem em `31/12/2026`; o access token JWT de 15 minutos permanece apenas em memória com renovação automática via refresh token rotativo (duração máxima aprovada de 24 horas); a integração REST da Jooble Brasil está ativa em produção com cota diária persistente (`100` consultas globais/dia e `10`/conta/dia, mantendo links externos sempre disponíveis); o aviso publicado em `/privacidade` identifica publicamente a responsável (**Amanda Sá**) e o canal oficial `protagoniza.carreiras@gmail.com` sem declarar conformidade jurídica integral.
-- **Melhorias futuras:** atualização periódica das ofertas de cursos com novas turmas (ex.: IFRS 2027A), ampliação da cobertura das 19 competências sem curso, limpeza periódica de backups manuais pré-deploy na VPS e validação jurídica formal do aviso de privacidade em caso de expansão além do MVP.
+- **Limitações atuais:** **18 das 200 competências** (`9,0%`) ainda não possuem curso gratuito associado (suas metas continuam sendo geradas normalmente); 28 ofertas do IFRS 2026B encerram inscrições em `31/12/2026` (mantendo 192 ofertas abertas e 167/200 competências cobertas); a API gratuita da Jooble opera sob cota compartilhada de `100` consultas diárias (links externos permanecem sempre ativos); eventuais backups manuais pré-deploy na VPS exigem revisão/descarte manual fora da expiração automática de 30 dias; a rotação de logs nos containers é limitada por tamanho (`10m × 3`) e o `systemd-journald` do Caddy segue o padrão do Ubuntu; o aviso de privacidade não substitui validação jurídica formal.
+- **Melhorias futuras:** renovação periódica de ofertas com prazo (ex.: turmas IFRS 2027A e eventual inclusão da PUCRS Online após confirmação oficial da carga horária em horas-relógio), ampliação da cobertura das 18 competências sem curso, política automatizada de expiração para backups manuais/journald e revisão jurídica formal caso o projeto escale além do MVP.

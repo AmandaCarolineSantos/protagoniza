@@ -4,7 +4,7 @@ Este documento descreve a arquitetura, execução e convenções da suíte de te
 
 ## 1. Visão geral e objetivo
 
-A suíte E2E valida a aplicação real em contêineres Docker isolados — Angular servido por Nginx, backend Java 21 + Spring Boot, PostgreSQL 17 com migrations Flyway `V1` a `V16` e Mailpit para captura de e-mails de recuperação de senha — simulando a utilização por diferentes perfis de usuárias sem tocar no ambiente local de desenvolvimento nem na VPS de produção (`https://protagoniza.duckdns.org`).
+A suíte E2E valida a aplicação real em contêineres Docker isolados — Angular servido por Nginx, backend Java 21 + Spring Boot, PostgreSQL 17 com migrations Flyway `V1` a `V22` e Mailpit para captura de e-mails de recuperação de senha — simulando a utilização por diferentes perfis de usuárias sem tocar no ambiente local de desenvolvimento nem na VPS de produção (`https://protagoniza.duckdns.org`).
 
 ## 2. Estrutura de arquivos
 
@@ -29,6 +29,7 @@ frontend/
       perfil.spec.ts
       experiencias.spec.ts
       curriculo.spec.ts
+      meu-curriculo.spec.ts
       competencias.spec.ts
       orientacao.spec.ts
       plano.spec.ts
@@ -50,7 +51,7 @@ O script `scripts/testes/ambiente_e2e.py` instancia um projeto Docker Compose de
 | --- | --- | --- |
 | Frontend (Nginx + Angular) | `http://127.0.0.1:18090` | Ponto de entrada único dos testes E2E |
 | Mailpit (SMTP + API HTTP) | `http://127.0.0.1:18026` | Captura de e-mails de recuperação de senha (zero envio real) |
-| Backend (Spring Boot) | Rede interna Docker | API real com Flyway `V1`–`V16` e Jooble desativada (`PROTAGONIZA_JOOBLE_ENABLED=false`) |
+| Backend (Spring Boot) | Rede interna Docker | API real com Flyway `V1`–`V22` e Jooble desativada nos testes (`PROTAGONIZA_JOOBLE_ENABLED=false`) para preservar a cota de produção |
 | PostgreSQL 17 | Rede interna Docker | Banco isolado destruído ao final (`down -v`) |
 
 ### Diferença controlada de rate limit no Nginx de E2E
@@ -67,9 +68,9 @@ Configurados em `frontend/playwright.config.ts`:
 
 | Projeto Playwright | Motor / Emulação | Escopo |
 | --- | --- | --- |
-| `chromium-desktop` | Chromium (`1280×800`) | Suíte completa (todos os 18 arquivos, 59 casos únicos) |
-| `firefox-desktop` | Firefox (`1280×800`) | Fluxos críticos (navegação, auth, sessão, orientação, metas, jornadas, responsividade — 30 casos) |
-| `webkit-desktop` | WebKit (`1280×800`) | Fluxos críticos (navegação, auth, sessão, orientação, metas, jornadas, responsividade — 30 casos) |
+| `chromium-desktop` | Chromium (`1280×800`) | Suíte completa (todos os 19 arquivos, 62 casos únicos) |
+| `firefox-desktop` | Firefox (`1280×800`) | Fluxos críticos (navegação, auth, sessão, orientação, metas, jornadas, responsividade — 31 casos) |
+| `webkit-desktop` | WebKit (`1280×800`) | Fluxos críticos (navegação, auth, sessão, orientação, metas, jornadas, responsividade — 31 casos) |
 | `android-emulado` | Chromium emulado `360×800`, `hasTouch: true` | Fluxos críticos mobile (navegação, orientação, metas, cursos, responsividade — 21 casos) |
 | `iphone-emulado` | WebKit emulado `390×844`, `hasTouch: true` | Fluxos críticos mobile (navegação, orientação, metas, cursos, responsividade — 21 casos) |
 
@@ -88,10 +89,10 @@ py -3 -B scripts/testes/ambiente_e2e.py up
 2. Executar a suíte Playwright (a partir de `frontend/`):
 
 ```powershell
-# Todos os 5 projetos (161 execuções)
+# Todos os 5 projetos (166 execuções)
 npm run e2e
 
-# Apenas Chromium desktop (59 casos únicos)
+# Apenas Chromium desktop (62 casos únicos)
 npm run e2e:chromium
 
 # Abrir relatório HTML local após execução

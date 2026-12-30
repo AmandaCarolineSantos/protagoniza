@@ -13,7 +13,7 @@ No pacote `br.com.protagoniza.curriculo`:
 3. `IdentificadorSecoesCurriculo` — segmenta o texto em seções reconhecidas em português e inglês (`CABECALHO`, `RESUMO`, `OBJETIVO`, `EXPERIENCIAS`, `FORMACAO`, `CURSOS_CERTIFICACOES`, `COMPETENCIAS`, `IDIOMAS`, `PROJETOS`).
 4. `ExtratorPeriodoCurriculo` — reconhece formatos como `03/2023 – 12/2025`, `Março de 2023 – dezembro de 2025`, `Mar/2023 – Atual`, `March 2023 – Present`, `Desde março de 2023` e `2023 – 2025`. Nunca inventa mês ou dia quando o documento traz apenas o ano.
 5. `ExtratorDadosCurriculo` — extrai de forma determinística contato (nome, e-mail, telefone, cidade/UF, links profissionais), resumo, objetivo, experiências, formações, cursos/certificações e idiomas (nunca deduzindo proficiência a partir do idioma do documento).
-6. `IdentificadorCompetenciasCurriculo` — compara o texto normalizado com as 165 competências oficiais e os **574 sinônimos aprovados** (`V17` + `V19`), preservando fronteiras de termos (`Java`/`JavaScript`, `SQL`/`NoSQL`, `C`/`C++`/`C#`, `RH`) e filtrando menções em contexto negativo, futuro ou de cursos não iniciados.
+6. `IdentificadorCompetenciasCurriculo` — compara o texto normalizado com as **200 competências** oficiais e os **630 sinônimos aprovados** (`V17` + `V19` + `V20` + `V21`), preservando fronteiras de termos (`Java`/`JavaScript`, `TypeScript`, `SQL`/`NoSQL`, `C`/`C++`/`C#`, `Node.js`, `Vue.js`, `.NET`, `RH`), evitando falsos positivos em URLs do GitHub e filtrando menções em contexto negativo, futuro ou de cursos não iniciados.
 7. `ServicoAnaliseCurriculo` — orquestra a extração, cruza as experiências extraídas com o histórico existente da usuária autenticada para sinalizar possíveis duplicidades e devolve o DTO retrocompatível `ResultadoAnaliseCurriculo`.
 
 ## 3. Contrato HTTP e retrocompatibilidade
@@ -22,12 +22,14 @@ No pacote `br.com.protagoniza.curriculo`:
 - **Decisão documentada:** o contrato foi estendido de forma **100% retrocompatível**, mantendo `skills` (`[{ id, name }]`) e adicionando `competenciasDetalhadas`, `contato`, `resumo`, `objetivo`, `experiencias`, `formacoes`, `certificacoes`, `idiomas` e `avisos`.
 - **Importação em lote com proteção contra duplicidade:** `POST /api/v1/profile/me/experiences/import` (isolado por `user_id`, bloqueia duplicatas normalizadas e só atualiza registro existente quando a usuária opta explicitamente por `substituirId`).
 
-## 4. Sinônimos aprovados (`V17` e `V19`)
+## 4. Sinônimos aprovados (`V17`, `V19`, `V20` e `V21`)
 
 - Propostos inicialmente: **589 sinônimos** cobrindo **165/165 competências** ([proposta-sinonimos-curriculo.md](catalogo/proposta-sinonimos-curriculo.md)).
 - Removidos na `V17`: **4 termos genéricos ambíguos** (`CLT`, `LinkedIn`, `Compras` isolado e `Vendas` isolado) → 585 sinônimos.
-- Removidos na migration incremental `V19__remove_ambiguous_skill_synonyms.sql` após auditoria final: **11 associações** (`Apoio Administrativo` em *Gestão Administrativa*, mantendo em *Rotinas Administrativas*; `GitHub`, `Instagram`, `TikTok`, `Sales`, `Informática`, `Logística`, `LGPD`, `Analista de Dados`, `Secretariado` e `Assistente Comercial`).
-- Consolidados e ativos no banco: **574 sinônimos** cobrindo todas as **165 competências**, sem alterar nomes/IDs nem os 400 vínculos profissão–competência.
+- Removidos na `V19__remove_ambiguous_skill_synonyms.sql` após auditoria: **11 associações** (`Apoio Administrativo` em *Gestão Administrativa*, mantendo em *Rotinas Administrativas*; `GitHub`, `Instagram`, `TikTok`, `Sales`, `Informática`, `Logística`, `LGPD`, `Analista de Dados`, `Secretariado` e `Assistente Comercial`) → 574 sinônimos.
+- Ampliados na `V20__expand_ti_catalog.sql`: **+35 competências independentes de TI** e **+57 sinônimos** → 200 competências e 631 sinônimos.
+- Refinados na `V21__remove_typescript_synonym_from_javascript.sql`: remoção do sinônimo `TypeScript` associado a `JavaScript`, preservando ambas como competências independentes.
+- **Consolidados e ativos no banco (`V1`–`V22`):** **630 sinônimos** para **200 competências**, sem alterar os 400 vínculos profissão–competência existentes.
 
 ## 5. Confiabilidade e limitações conhecidas
 

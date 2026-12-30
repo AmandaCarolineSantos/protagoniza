@@ -1,6 +1,6 @@
-# Manual de preparação para produção (VPS)
+# Manual de produção e operação (VPS)
 
-Este documento descreve a arquitetura e os procedimentos operacionais para implantar o Protagoniza em uma VPS Linux com Docker. **Nenhuma VPS real foi configurada nem houve deploy nesta etapa.**
+Este documento descreve a arquitetura e os procedimentos operacionais do ambiente de produção do **Protagoniza**, publicado em **[https://protagoniza.duckdns.org](https://protagoniza.duckdns.org)** (versão funcional `a635b6f`, migrations Flyway `V1`–`V22`, cadastro público ativo, API Jooble Brasil ativa e backup externo criptografado ativo).
 
 ## 1. Requisitos mínimos e recomendados da VPS
 
@@ -52,8 +52,8 @@ openssl rand -base64 32
 | `PROTAGONIZA_NGINX_UPLOAD_RATE` | Limite de upload por IP no Nginx | `30r/m` (aplicado no build da imagem) |
 | `PROTAGONIZA_PRIVACIDADE_REGISTRO_EXCLUSOES` | Caminho do registro mínimo de exclusões no container `backend` | `/var/lib/protagoniza/exclusoes.jsonl` (volume `vps-privacy-ledger`) |
 | `PROTAGONIZA_SESSAO_COOKIE_SEGURO` / `PROTAGONIZA_SESSAO_COOKIE_SAMESITE` / `PROTAGONIZA_SESSAO_DURACAO_HORAS` / `PROTAGONIZA_SESSAO_ORIGEM` | Política do cookie `HttpOnly` de refresh token rotativo (`V16`) | `true` / `Strict` / `24` / vazio (ou `https://<subdominio>`); ver [correcao-sessao-e-questionario.md](correcao-sessao-e-questionario.md) |
-| `PROTAGONIZA_RECUPERACAO_ATIVA`, `PROTAGONIZA_RECUPERACAO_ORIGEM`, `PROTAGONIZA_RECUPERACAO_REMETENTE`, `SPRING_MAIL_*` | Recuperação de senha por SMTP STARTTLS | `false` até configurar provedor SMTP |
-| `PROTAGONIZA_JOOBLE_ENABLED`, `JOOBLE_API_KEY` | Integração REST Jooble | `false` / vazio (ver [integracao-jooble.md](integracao-jooble.md)) |
+| `PROTAGONIZA_RECUPERACAO_ATIVA`, `PROTAGONIZA_RECUPERACAO_ORIGEM`, `PROTAGONIZA_RECUPERACAO_REMETENTE`, `SPRING_MAIL_*` | Recuperação de senha por SMTP STARTTLS (ativa em produção via Gmail SMTP) | `true` em produção (`false` nos testes sem Mailpit) |
+| `PROTAGONIZA_JOOBLE_ENABLED`, `JOOBLE_API_KEY`, `PROTAGONIZA_JOOBLE_CONNECT_TIMEOUT_MS`, `PROTAGONIZA_JOOBLE_READ_TIMEOUT_MS`, `PROTAGONIZA_JOOBLE_LIMITE_DIARIO_GLOBAL`, `PROTAGONIZA_JOOBLE_LIMITE_DIARIO_CONTA` | Integração REST Jooble Brasil e controle de cota persistente (`V22`) | Ativa em produção (`true`, timeouts `3000`/`10000` ms, limites `100` global / `10` por conta/dia); desativada (`false`) nos ambientes de teste (ver [integracao-jooble.md](integracao-jooble.md)) |
 
 ## 4. PostgreSQL, SMTP e retenção de dados
 
@@ -67,21 +67,11 @@ openssl rand -base64 32
 
 ## 5. Backup, expiração (30 dias) e reaplicação de exclusões
 
-Use [scripts/operacao/gerenciar_backups.py](../scripts/operacao/gerenciar_backups.py) com armazenamento protegido (`chmod 700` no diretório e `chmod 600` nos arquivos `.dump` e no registro de exclusões):
+Em produção, a rotina diária executa às `03:15` via [scripts/operacao/backup_externo_criptografado.sh](../scripts/operacao/backup_externo_criptografado.sh) (com `flock`, criptografia `AES-256-CBC` + `HMAC-SHA256` antes da saída da VPS e envio via `rclone` para `gdrive-protagoniza:backups-protagoniza`). Veja o procedimento completo de recuperação e verificação HMAC em [backup-externo-criptografado.md](backup-externo-criptografado.md).
 
-1. **Backup diário, cópia externa cifrada e expiração automática (30 dias):**
-   - Gerar `pg_dump -Fc`, validar o arquivo com `pg_restore --list`, cifrar (ex.: `age` ou `gpg --symmetric --cipher-algo AES256`) tanto o `.dump` quanto uma cópia do arquivo `exclusoes.jsonl` (do volume `vps-privacy-ledger`) e enviar para armazenamento externo de acesso restrito (para sobreviver à perda total da VPS).
-   - Executar a expiração local diária:
-     `python3 scripts/operacao/gerenciar_backups.py expirar --diretorio /var/backups/protagoniza --retencao-dias 30`
-2. **Registro mínimo e automático de exclusões (`vps-privacy-ledger`):**
-   - Em produção (`compose.vps.yaml`), `POST /api/v1/account/deletion` alimenta **automaticamente** o arquivo `/var/lib/protagoniza/exclusoes.jsonl` (montado no volume separado `vps-privacy-ledger`, fora de `vps-postgres-data`) antes do commit transacional (`beforeCommit`), gravando apenas `user_id` e timestamp UTC com permissão `0600` (sem nome ou e-mail). Se a gravação falhar, a transação sofre rollback.
-   - **Atenção operacional:** a escrita em disco e o commit no PostgreSQL não formam uma transação distribuída (2PC). Antes de reaplicar exclusões após uma restauração, conferir a consistência dos `user_id` registrados e manter cópia externa cifrada do `exclusoes.jsonl`.
-3. **Restauração segura (sem ressuscitar contas excluídas — inclusive após o backup):**
-   - Manter a aplicação **indisponível/parada** (`sudo docker compose -f compose.vps.yaml --env-file .env.vps stop backend frontend`).
-   - Obter o arquivo `exclusoes.jsonl` **mais recente** diretamente do volume `vps-privacy-ledger` (e, em caso de perda da VPS, combinar com a cópia externa mais atualizada) para garantir que **todas** as exclusões ocorridas até o momento da restauração — inclusive posteriores ao `.dump` restaurado — sejam contempladas.
-   - Restaurar o `.dump` em banco isolado ou no PostgreSQL de destino, conferir integridade e executar o SQL transacional de reaplicação antes de religar os serviços:
-     `python3 scripts/operacao/gerenciar_backups.py sql-reaplicacao --registro <exclusoes_consolidado.jsonl>`
-   - Somente após confirmar a reaplicação das exclusões religar `backend` e `frontend`.
+- **Retenção efetiva:** arquivos automáticos (`protagoniza_auto_*` e `exclusoes_auto_*`) expiram automaticamente após **30 dias** tanto em `/var/backups/protagoniza` quanto no Google Drive. Eventuais backups manuais pré-deploy (`protagoniza_pre_*`, `exclusoes_pre_*`) não são removidos pelo cron e devem ser revisados e descartados manualmente após confirmação da estabilidade.
+- **Registro mínimo e automático de exclusões (`vps-privacy-ledger`):** `POST /api/v1/account/deletion` alimenta automaticamente `/var/lib/protagoniza/exclusoes.jsonl` (volume `vps-privacy-ledger`) antes do commit transacional (`beforeCommit`), gravando apenas `user_id` e timestamp UTC (`0600`).
+- **Restauração segura:** manter `backend` e `frontend` parados, validar `SHA-256` e `HMAC-SHA256` antes da descriptografia, restaurar o `.dump` em PostgreSQL 17, reaplicar exclusões via `python3 scripts/operacao/gerenciar_backups.py sql-reaplicacao --registro <exclusoes_consolidado.jsonl>` e somente então religar os serviços.
 
 ## 6. Verificações de saúde, atualizações e rollback
 
@@ -90,10 +80,9 @@ Use [scripts/operacao/gerenciar_backups.py](../scripts/operacao/gerenciar_backup
 - **Atualizações:** gerar backup verificado (`pg_dump -Fc`) antes de subir nova versão, executar `docker compose -f compose.vps.yaml --env-file .env.vps up -d --build --wait` e verificar `/healthz` e `/api/v1/status`.
 - **Rollback:** em alterações de esquema destrutivas (como `V11`), o rollback exige restaurar o backup pré-atualização (reaplicando exclusões registradas) junto com a imagem/versão anterior da aplicação.
 
-## 7. Ativação futura e validação controlada da API Jooble
+## 7. Operação da API Jooble em produção
 
-Mantenha `PROTAGONIZA_JOOBLE_ENABLED=false` até obter a chave oficial. Ao ativar, siga [integracao-jooble.md](integracao-jooble.md), inserindo `JOOBLE_API_KEY` exclusivamente no `.env.vps` fora do Git. Para validar em produção sem consumir excessivamente a cota gratuita (100 consultas/dia):
+A integração REST da Jooble Brasil está **ativa em produção** com a chave armazenada exclusivamente em `.env.vps` (`chmod 600`, fora do Git), protegida por cota diária persistente em PostgreSQL (`V22`: `100` consultas globais/dia e `10`/conta/dia, reset UTC), timeouts de `3 s` (conexão) e `10 s` (leitura), zero retries automáticos e bloqueio de buscas simultâneas por conta (`HTTP 429`).
 
-1. Realize apenas **2 a 3 consultas manuais controladas** (1 profissão + cidade conhecida na página 1, 1 termo sem resultados para validar estado vazio e conferência do link HTTPS retornado para o domínio `jooble.org`).
-2. Confirme que os logs do container `backend` não expõem `JOOBLE_API_KEY` nem dados pessoais.
-3. Mantenha os testes automatizados rodando exclusivamente contra stubs/mocks locais, nunca contra a API real.
+- Nos ambientes locais e de testes automatizados (Maven, Angular e Playwright), mantenha `PROTAGONIZA_JOOBLE_ENABLED=false` e utilize respostas simuladas para não consumir a cota compartilhada de produção.
+- Os logs do container `backend` não expõem `JOOBLE_API_KEY`, termos pesquisados nem dados pessoais.

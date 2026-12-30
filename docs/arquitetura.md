@@ -2,16 +2,17 @@
 
 ## Visão geral
 
-O Protagoniza é uma aplicação web composta por frontend SPA em **Angular 21**, backend REST em **Java 21 + Spring Boot**, banco relacional **PostgreSQL 17** versionado com **Flyway** (`V1` a `V16`) e proxy reverso **Nginx** empacotados em **Docker Compose**.
+O Protagoniza é uma aplicação web publicada em `https://protagoniza.duckdns.org`, composta por frontend SPA em **Angular 21**, backend REST em **Java 21 + Spring Boot**, banco relacional **PostgreSQL 17** versionado com **Flyway** (`V1` a `V22`), proxy interno **Nginx** e borda HTTPS **Caddy** empacotados com **Docker Compose**.
 
 ```mermaid
 flowchart LR
-    U["Navegador da Usuária"] -->|"HTTPS / HTTP"| N["Nginx (Frontend Angular + Proxy)"]
+    U["Navegador da Usuária"] -->|"HTTPS (TLS 1.2+ / Caddy)"| N["Nginx (Frontend Angular + Rate Limit)"]
     N -->|"/api/v1/*"| B["Backend Spring Boot (Java 21)"]
-    B -->|"JDBC / Flyway"| DB[("PostgreSQL 17")]
-    B -.->|"SMTP STARTTLS (quando ativo)"| M["Provedor SMTP"]
-    B -.->|"HTTPS REST (opcional, desativado)"| J["API Jooble"]
-    U -.->|"Nova aba HTTPS"| EXT["Portais de Cursos e Vagas"]
+    B -->|"JDBC / Flyway V1–V22"| DB[("PostgreSQL 17")]
+    B -->|"Volume isolado"| L[("exclusoes.jsonl")]
+    B -->|"SMTP STARTTLS (ativo)"| M["Gmail SMTP"]
+    B -->|"HTTPS REST (ativo, cota V22)"| J["API Jooble Brasil"]
+    U -.->|"Nova aba HTTPS"| EXT["Portais de Cursos (7) e Vagas"]
 ```
 
 ## Frontend Angular (`frontend/`)
@@ -21,6 +22,7 @@ flowchart LR
   - `autenticacao/` — login, cadastro, recuperação/redefinição de senha e sessão em memória (`Sessao`).
   - `visao-geral/` — dashboard consolidando objetivo, progresso de metas, lacunas e cursos relacionados.
   - `perfil/` — perfil profissional, experiências, envio de currículo/competências e exclusão da conta.
+  - `curriculo/` — criação, pré-visualização e exportação de currículos A4 em PDF (*Meu currículo*, `V18`).
   - `orientacao/` — questionário de 24 perguntas, resultado das 8 áreas e acesso às profissões.
   - `capacitacao/` — plano personalizado, catálogo de cursos gratuitos, prazos de inscrição e oportunidades.
   - `metas/` — metas pessoais e do plano, conclusão e percentual de progresso.
@@ -34,15 +36,15 @@ O código sob `br.com.protagoniza` é organizado por funcionalidade, com injeç�
 
 | Pacote | Responsabilidade |
 | --- | --- |
-| `conta` | Cadastro (`202`), autenticação PBKDF2-HMAC-SHA256, emissão/validação/revogação de JWT, redefinição de senha e exclusão transacional da conta |
-| `perfil` | Perfil profissional (sem campo idade desde a `V11`), experiências e competências confirmadas |
-| `curriculo` | Validação de PDF (`.pdf`, assinatura `%PDF-`, ≤ 2 MiB, ≤ 10 páginas), extração com PDFBox, descarte de temporários e limitação de envios (`429`) |
-| `catalogo` | Consulta paginada das 8 áreas, 80 profissões e 165 competências (com suporte a sinônimos) |
-| `orientacao` | Questionário de 24 perguntas × 4 alternativas, soma de pesos (`0..3`) e normalização `0..100` (`NormalizacaoAfinidade`) |
+| `conta` | Cadastro (`202`), política de senhas (`12`–`128` caracteres NFC), autenticação `PBKDF2-HMAC-SHA256`, emissão/validação/revogação de JWT, sessões de refresh (`V16`), redefinição de senha e exclusão transacional da conta |
+| `perfil` | Perfil profissional (sem campo idade desde a `V11`), experiências, competências confirmadas, formação acadêmica, certificações pessoais e idiomas (`V18`) |
+| `curriculo` | Validação e análise local de PDF (`.pdf`, assinatura `%PDF-`, ≤ 2 MiB, ≤ 10 páginas), extração estruturada, importação de experiências, geração A4 em PDF (*Meu currículo*) e limitação de envios (`429`) |
+| `catalogo` | Consulta paginada das 8 áreas, 80 profissões e 200 competências (com 630 sinônimos aprovados) |
+| `orientacao` | Questionário de 24 perguntas × 4 alternativas, persistência de progresso/respostas (`V15`), soma de pesos (`0..3`) e normalização `0..100` (`NormalizacaoAfinidade`) |
 | `plano` | Identificação de competências faltantes, recomendação de cursos gratuitos, estimativa de tempo sem duplicação e geração idempotente de metas |
-| `curso` | Catálogo paginado de cursos gratuitos com filtro por competência, classificação de certificado e prazo de inscrição |
-| `meta` | CRUD de metas pessoais, conclusão de metas e cálculo de progresso por usuária |
-| `oportunidade` | Integração opcional com Jooble (`PROTAGONIZA_JOOBLE_ENABLED=false` por padrão) |
+| `curso` | Catálogo paginado de 220 cursos gratuitos (7 instituições) com filtro por competência, instituição, certificado e disponibilidade |
+| `meta` | CRUD de metas pessoais, separação entre metas do plano e pessoais, conclusão e cálculo global de progresso por usuária |
+| `oportunidade` | Integração REST ativa em produção com Jooble Brasil, timeouts configuráveis, bloqueio de busca simultânea (`429`) e cota diária persistente em PostgreSQL (`V22`) |
 | `situacao` | Endpoint público de status (`GET /api/v1/status`) |
 
 ## Autenticação JWT e revogação persistente
@@ -81,5 +83,5 @@ sequenceDiagram
 ## Decisões arquiteturais
 
 - **Monólito modular organizado por funcionalidade:** reduz complexidade operacional para VPS enxuta (1 vCPU / ~1,2 GB alocados nos limites do Compose) mantendo fronteiras claras.
-- **PostgreSQL para revogação de JWT e limite de uploads:** evita operar Redis adicional sem comprometer persistência após reinício.
-- **Flyway versionado (`V1`–`V16`):** garante evolução rastreável de esquema, catálogo, persistência do questionário (`V15`) e sessões de refresh (`V16`) em ambientes limpos e testes com Testcontainers. Detalhes em [correcao-sessao-e-questionario.md](correcao-sessao-e-questionario.md).
+- **PostgreSQL para revogação de JWT, limite de uploads e cota diária da Jooble (`V22`):** evita operar Redis adicional sem comprometer persistência após reinícios ou reboots da VPS.
+- **Flyway versionado (`V1`–`V22`):** garante evolução rastreável de esquema, catálogo (200 competências, 630 sinônimos, 220 cursos), persistência do questionário (`V15`), sessões de refresh (`V16`), currículo estruturado (`V18`) e cota diária da Jooble (`V22`) em ambientes limpos e testes com Testcontainers. Detalhes em [correcao-sessao-e-questionario.md](correcao-sessao-e-questionario.md) e [modelo-dados.md](modelo-dados.md).

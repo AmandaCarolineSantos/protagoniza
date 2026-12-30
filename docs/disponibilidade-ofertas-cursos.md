@@ -47,7 +47,7 @@
 
 Para preservar integridade referencial, histórico de planos/estimativas e auditoria — **sem jamais executar `DELETE` em `courses`** — propõe-se, quando houver aprovação futura da participante:
 
-1. **Migration incremental futura (ex.: `V21`):** adicionar em `courses`:
+1. **Migration incremental futura (ex.: `V23`):** adicionar em `courses`:
    - `active BOOLEAN NOT NULL DEFAULT true`
    - `unavailable_since DATE` (nulo enquanto ativa)
    - `unavailable_reason VARCHAR(255)` (ex.: `"Oferta removida em 404 confirmada"`, `"Curso convertido em pago"`)

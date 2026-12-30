@@ -1,5 +1,7 @@
 # Relatório de Auditoria Funcional E2E — Protagoniza
 
+> **Registro histórico preservado (26/12/2026):** este relatório documenta a auditoria E2E inicial da versão `V1`–`V16` e a correção do `BUG-E2E-001`. Para os quantitativos e resultados mais recentes da versão em produção (`a635b6f`, `V1`–`V22`, `121/121` Maven, `54/54` Angular e `166/166` Playwright), consulte [docs/testes.md](testes.md) e [docs/matriz-cobertura-e2e.md](matriz-cobertura-e2e.md).
+
 - **Data da auditoria e revalidação:** 26/12/2026
 - **Base auditada:** `main` (`fbc8b00`, migrations Flyway `V1` a `V16`) + correção autorizada exclusivamente para o **`BUG-E2E-001`** em `frontend/src/app/autenticacao/session.ts`
 - **Ambiente de execução:** Stack Docker Compose isolado (`protagoniza-e2e`: Angular + Nginx + Java 21/Spring Boot + PostgreSQL 17 + Mailpit), sem alterar o banco local nem a VPS de produção (`https://protagoniza.duckdns.org`).
