@@ -11,6 +11,12 @@ export const routes: Routes = [
       { path: '', pathMatch: 'full', component: Inicio, title: 'Protagoniza' },
       { path: 'pitch', component: PaginaPitch, title: 'Pitch | Protagoniza' },
       {
+        path: 'como-usar',
+        loadComponent: () =>
+          import('./tutorial/pagina-como-usar').then((modulo) => modulo.PaginaComoUsar),
+        title: 'Como usar o Protagoniza | Protagoniza',
+      },
+      {
         path: 'privacidade',
         loadComponent: () => import('./privacidade/pagina-privacidade').then((modulo) => modulo.PaginaPrivacidade),
         title: 'Aviso de privacidade | Protagoniza',

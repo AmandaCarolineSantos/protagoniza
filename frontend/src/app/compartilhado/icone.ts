@@ -21,6 +21,10 @@ const caminhos = {
   marca: 'M6 19V8a3 3 0 0 1 3-3h4a4 4 0 0 1 0 8H6 M17 20h.01',
   editar: 'M12 20h9 M16.5 3.5a2.12 2.12 0 0 1 3 3L7 19l-4 1 1-4Z',
   mais: 'M12 5v14 M5 12h14',
+  sol: 'M12 4V2 M12 22v-2 M4.93 4.93l1.41 1.41 M17.66 17.66l1.41 1.41 M2 12h2 M20 12h2 M6.34 17.66l-1.41 1.41 M19.07 4.93l-1.41 1.41 M16 12a4 4 0 1 1-8 0 4 4 0 0 1 8 0',
+  lua: 'M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z',
+  sistema: 'M3 5h18v12H3z M8 21h8 M12 17v4',
+  ajuda: 'M12 22a10 10 0 1 0 0-20 10 10 0 0 0 0 20z M9.09 9a3 3 0 0 1 5.83 1c0 2-3 3-3 3 M12 17h.01',
 } as const;
 
 export type NomeIcone = keyof typeof caminhos;
