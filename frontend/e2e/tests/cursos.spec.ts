@@ -96,11 +96,17 @@ test.describe('Catálogo de cursos gratuitos — 7 instituições, filtros, meta
     void contaAutenticada;
     await page.goto('/cursos');
     await expect(page.locator('app-cartao-curso').first()).toBeVisible();
+    await expect(
+      page.getByText(/\d+ oferta\(s\) gratuita\(s\) disponível\(is\) em \d+ instituição\(ões\) com inscrições abertas\./i),
+    ).toBeVisible();
 
     await page
       .getByLabel('Disponibilidade')
       .selectOption({ label: 'Todas as ofertas (inclui encerradas)' });
     await page.getByRole('button', { name: 'Aplicar filtros' }).click();
     await expect(page.locator('app-cartao-curso').first()).toBeVisible();
+    await expect(
+      page.getByText(/\d+ oferta\(s\) cadastrada\(s\) \(incluindo encerradas\) em \d+ instituição\(ões\)\./i),
+    ).toBeVisible();
   });
 });

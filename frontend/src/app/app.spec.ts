@@ -272,6 +272,64 @@ describe('Rotas e sessão', () => {
     ).toContain('protagoniza.carreiras@gmail.com');
   });
 
+  it('oferece página pública de tutorial /como-usar com três jornadas e 14 passos', async () => {
+    const harness = await RouterTestingHarness.create('/como-usar');
+    const pagina = harness.routeNativeElement!;
+    expect(pagina.querySelector('h1')?.textContent).toBe('Como usar o Protagoniza');
+    expect(pagina.textContent).toContain('Primeiro emprego');
+    expect(pagina.textContent).toContain('Recolocação profissional');
+    expect(pagina.textContent).toContain('Transição de carreira');
+    expect(pagina.querySelectorAll('ol.lista-passos > li').length).toBe(14);
+    expect(pagina.querySelector('a[href="/cadastro"]')).not.toBeNull();
+    expect(pagina.querySelector('a[href="/privacidade"]')).not.toBeNull();
+  });
+
+  it('exibe, dispensa e permite reabrir a orientação inicial opcional na visão geral', async () => {
+    window.localStorage.removeItem('protagoniza.boasVindasDispensada');
+    const http = TestBed.inject(HttpTestingController);
+    const sessao = TestBed.inject(Sessao);
+    sessao.autenticar('guia@example.test', 'senha fictícia de teste').subscribe();
+    http.expectOne('/api/v1/auth/login').flush({
+      accessToken: 'token-guia',
+      expiresAt: new Date(Date.now() + 60_000).toISOString(),
+    });
+
+    const harness = await RouterTestingHarness.create('/visao-geral');
+    http.expectOne('/api/v1/profile/me').flush({ name: 'Ana Guia', employmentSituation: 'FIRST_JOB' });
+    http.expectOne('/api/v1/goals/progress').flush({ completed: 0, total: 0, percent: 0 });
+    http.expectOne('/api/v1/goals?page=0').flush({ items: [], hasNext: false });
+    http
+      .expectOne('/api/v1/plans/preview')
+      .flush({ detail: 'Selecione a profissão desejada' }, { status: 409, statusText: 'Conflict' });
+    harness.detectChanges();
+
+    const pagina = harness.routeNativeElement!;
+    expect(pagina.textContent).toContain('Bem-vinda ao Protagoniza!');
+    expect(pagina.textContent).toContain('Conhecer a plataforma');
+    expect(pagina.querySelector('.boas-vindas a[href="/como-usar"]')?.textContent).toContain(
+      'Acessar o tutorial',
+    );
+
+    const botoes = Array.from(pagina.querySelectorAll('button'));
+    botoes.find((b) => b.textContent?.includes('Conhecer a plataforma'))!.click();
+    harness.detectChanges();
+    expect(pagina.textContent).toContain('O que você encontra aqui:');
+
+    botoes.find((b) => b.textContent?.includes('Dispensar'))!.click();
+    harness.detectChanges();
+    expect(window.localStorage.getItem('protagoniza.boasVindasDispensada')).toBe('1');
+    expect(pagina.textContent).not.toContain('Bem-vinda ao Protagoniza!');
+
+    const botaoReabrir = Array.from(pagina.querySelectorAll('button')).find((b) =>
+      b.textContent?.includes('Ver orientação inicial'),
+    );
+    expect(botaoReabrir).toBeTruthy();
+    botaoReabrir!.click();
+    harness.detectChanges();
+    expect(pagina.textContent).toContain('Bem-vinda ao Protagoniza!');
+    window.localStorage.removeItem('protagoniza.boasVindasDispensada');
+  });
+
   it('exibe a indisponibilidade da orientação enquanto o questionário estiver vazio', () => {
     const http = TestBed.inject(HttpTestingController);
     const pagina = TestBed.createComponent(PaginaOrientacao);
@@ -466,6 +524,9 @@ describe('Rotas e sessão', () => {
     selectDisp.dispatchEvent(new Event('change'));
     elemento.querySelector('form')!.dispatchEvent(new Event('submit', { cancelable: true }));
     http
+      .expectOne('/api/v1/courses/institutions?availableOnly=false')
+      .flush({ items: ['Fundação Bradesco', 'IFRS', 'Udemy'] });
+    http
       .expectOne(
         '/api/v1/courses?page=0&skillId=7&institution=Udemy&freeCertificate=true&availableOnly=false',
       )
@@ -488,9 +549,13 @@ describe('Rotas e sessão', () => {
           },
         ],
         hasNext: false,
+        total: 1,
       });
     pagina.detectChanges();
     const texto = elemento.querySelector('article')?.textContent ?? '';
+    expect(elemento.textContent).toContain(
+      '1 oferta(s) cadastrada(s) (incluindo encerradas) em 3 instituição(ões).',
+    );
     expect(texto).toContain('Curso gratuito');
     expect(texto).toContain('Não oferece certificado');
     expect(texto).toContain('Idioma: pt-BR');
@@ -506,7 +571,10 @@ describe('Rotas e sessão', () => {
       b.textContent?.includes('Limpar filtros'),
     )!;
     botaoLimpar.click();
-    http.expectOne('/api/v1/courses?page=0').flush({ items: [], hasNext: false });
+    http
+      .expectOne('/api/v1/courses/institutions')
+      .flush({ items: ['Fundação Bradesco', 'Udemy'] });
+    http.expectOne('/api/v1/courses?page=0').flush({ items: [], hasNext: false, total: 0 });
   });
 
   it('pagina oportunidades pela localização consultada e exibe falha do provedor', () => {

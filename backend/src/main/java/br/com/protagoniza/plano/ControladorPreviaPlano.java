@@ -54,7 +54,7 @@ class ControladorPreviaPlano {
     }
 
     record PreviaPlano(ObjetivoProfissional target, List<CompetenciaNecessaria> existingSkills, List<CompetenciaNecessaria> missingSkills,
-                   List<OpcaoCapacitacao> courses, List<MetaRelacionada> goals) {
+                   List<OpcaoCapacitacao> courses, List<MetaRelacionada> goals, List<Long> skillsWithExpiredOffers) {
     }
 
     record MetaRelacionada(long id, String title, Instant completedAt) {

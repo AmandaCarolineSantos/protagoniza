@@ -43,8 +43,10 @@ class ServicoPreviaPlano {
         Set<Long> missing = Set.copyOf(CalculoPlanoDesenvolvimento.identificarCompetenciasEmFalta(requiredIds, confirmed));
         List<CompetenciaNecessaria> gaps = required.stream().filter(skill -> missing.contains(skill.id())).toList();
         List<CompetenciaNecessaria> existing = required.stream().filter(skill -> !missing.contains(skill.id())).toList();
-        return new PreviaPlano(target, existing, gaps, planos.listarCursos(missing, disponibilidade.hoje()),
-                planos.listarMetas(userId, target.id()));
+        var hoje = disponibilidade.hoje();
+        return new PreviaPlano(target, existing, gaps, planos.listarCursos(missing, hoje),
+                planos.listarMetas(userId, target.id()),
+                planos.listarCompetenciasComOfertasEncerradas(missing, hoje));
     }
 
     /**

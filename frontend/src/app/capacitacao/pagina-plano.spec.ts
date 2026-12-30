@@ -116,4 +116,29 @@ describe('Plano de desenvolvimento', () => {
     checkbox.click();
     http.expectNone('/api/v1/plans/preview/estimate');
   });
+
+  it('informa ofertas encerradas preservando metas e exibindo alternativas abertas quando existirem', () => {
+    const pagina = TestBed.createComponent(PaginaPlano);
+    pagina.detectChanges();
+    const plano: PreviaPlano = {
+      ...previa([
+        {
+          id: 9,
+          title: 'Desenvolver competência: Competência sem curso fictícia',
+          completedAt: null,
+        },
+      ]),
+      skillsWithExpiredOffers: [2, 3],
+    };
+    http.expectOne('/api/v1/plans/preview').flush(plano);
+    pagina.detectChanges();
+    const el = pagina.nativeElement as HTMLElement;
+    expect(el.textContent).toContain(
+      'Alguma oferta anterior para esta competência encerrou inscrições',
+    );
+    expect(el.textContent).toContain(
+      'As ofertas gratuitas cadastradas anteriormente para esta competência estão com inscrições encerradas',
+    );
+    expect(el.textContent).toContain('Desenvolver competência: Competência sem curso fictícia');
+  });
 });

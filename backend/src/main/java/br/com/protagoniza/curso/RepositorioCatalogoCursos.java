@@ -17,19 +17,7 @@ class RepositorioCatalogoCursos {
 
     List<ResumoCurso> listar(Long skillId, String institution, boolean freeCertificateOnly,
                              boolean availableOnly, int page, LocalDate hoje) {
-        StringBuilder where = new StringBuilder("WHERE course.is_free IS TRUE");
-        if (availableOnly) {
-            where.append(" AND ").append(DisponibilidadeCursos.INSCRICOES_ABERTAS);
-        }
-        if (skillId != null) {
-            where.append(" AND EXISTS (SELECT 1 FROM course_skills WHERE course_id = course.id AND skill_id = :skillId)");
-        }
-        if (institution != null) {
-            where.append(" AND course.institution = :institution");
-        }
-        if (freeCertificateOnly) {
-            where.append(" AND course.certificate_type = 'GRATUITO'");
-        }
+        String where = construirFiltro(skillId, institution, freeCertificateOnly, availableOnly);
         String consulta = """
                 SELECT id, title, institution, description, duration_minutes, access_url, certificate_type,
                        enrollment_deadline, language, last_verified_at,
@@ -44,13 +32,9 @@ class RepositorioCatalogoCursos {
                           title, id
                  LIMIT 21 OFFSET :offset
                 """;
-        JdbcClient.StatementSpec query = jdbc.sql(consulta).param("offset", (long) page * 20).param("hoje", hoje);
-        if (skillId != null) {
-            query.param("skillId", skillId);
-        }
-        if (institution != null) {
-            query.param("institution", institution);
-        }
+        JdbcClient.StatementSpec query = vincularFiltros(
+                jdbc.sql(consulta).param("offset", (long) page * 20).param("hoje", hoje),
+                skillId, institution);
         return query.query((result, row) -> new ResumoCurso(result.getLong("id"),
                 result.getString("title"), result.getString("institution"), result.getString("description"),
                 result.getObject("duration_minutes", Integer.class), result.getString("access_url"), true,
@@ -62,8 +46,49 @@ class RepositorioCatalogoCursos {
                 result.getObject("last_verified_at", LocalDate.class))).list();
     }
 
-    List<String> listarInstituicoes() {
-        return jdbc.sql("SELECT DISTINCT institution FROM courses WHERE is_free IS TRUE ORDER BY institution")
-                .query(String.class).list();
+    long contar(Long skillId, String institution, boolean freeCertificateOnly, boolean availableOnly, LocalDate hoje) {
+        String consulta = "SELECT COUNT(*) FROM courses course "
+                + construirFiltro(skillId, institution, freeCertificateOnly, availableOnly);
+        JdbcClient.StatementSpec query = vincularFiltros(jdbc.sql(consulta).param("hoje", hoje), skillId, institution);
+        return query.query(Long.class).single();
+    }
+
+    List<String> listarInstituicoes(boolean availableOnly, LocalDate hoje) {
+        String consulta = availableOnly
+                ? "SELECT DISTINCT course.institution FROM courses course WHERE course.is_free IS TRUE AND "
+                  + DisponibilidadeCursos.INSCRICOES_ABERTAS + " ORDER BY course.institution"
+                : "SELECT DISTINCT course.institution FROM courses course WHERE course.is_free IS TRUE ORDER BY course.institution";
+        JdbcClient.StatementSpec query = jdbc.sql(consulta);
+        if (availableOnly) {
+            query = query.param("hoje", hoje);
+        }
+        return query.query(String.class).list();
+    }
+
+    private static String construirFiltro(Long skillId, String institution, boolean freeCertificateOnly, boolean availableOnly) {
+        StringBuilder where = new StringBuilder("WHERE course.is_free IS TRUE");
+        if (availableOnly) {
+            where.append(" AND ").append(DisponibilidadeCursos.INSCRICOES_ABERTAS);
+        }
+        if (skillId != null) {
+            where.append(" AND EXISTS (SELECT 1 FROM course_skills WHERE course_id = course.id AND skill_id = :skillId)");
+        }
+        if (institution != null) {
+            where.append(" AND course.institution = :institution");
+        }
+        if (freeCertificateOnly) {
+            where.append(" AND course.certificate_type = 'GRATUITO'");
+        }
+        return where.toString();
+    }
+
+    private static JdbcClient.StatementSpec vincularFiltros(JdbcClient.StatementSpec query, Long skillId, String institution) {
+        if (skillId != null) {
+            query = query.param("skillId", skillId);
+        }
+        if (institution != null) {
+            query = query.param("institution", institution);
+        }
+        return query;
     }
 }
