@@ -94,7 +94,7 @@ A rotina semanal executa todos os **domingos às `04:00`** (horário da VPS) em 
 - **Diretório protegido dos relatórios:** `/var/backups/protagoniza/auditoria-catalogo` (`chmod 700`, arquivos `chmod 600`, retenção de 90 dias).
 - **Comando agendado (`crontab -l`):**
   ```bash
-  0 4 * * 0 mkdir -p /var/backups/protagoniza/auditoria-catalogo && chmod 700 /var/backups/protagoniza/auditoria-catalogo && /usr/bin/python3 /home/deploy/protagoniza/scripts/operacao/auditar_catalogo_cursos.py --container-postgres protagoniza-postgres-1 --janela-dias 30 --max-dias-verificacao 90 --saida "/var/backups/protagoniza/auditoria-catalogo/auditoria_$(date +\%Y-\%m-\%d).md" && chmod 600 /var/backups/protagoniza/auditoria-catalogo/auditoria_*.md && find /var/backups/protagoniza/auditoria-catalogo -name 'auditoria_*.md' -mtime +90 -delete
+  0 4 * * 0 mkdir -p /var/backups/protagoniza/auditoria-catalogo && chmod 700 /var/backups/protagoniza/auditoria-catalogo && /usr/bin/python3 /home/deploy/protagoniza/scripts/operacao/auditar_catalogo_cursos.py --container-postgres protagoniza-vps-postgres-1 --janela-dias 30 --max-dias-verificacao 90 --saida "/var/backups/protagoniza/auditoria-catalogo/auditoria_$(date +\%Y-\%m-\%d).md" && chmod 600 /var/backups/protagoniza/auditoria-catalogo/auditoria_*.md && find /var/backups/protagoniza/auditoria-catalogo -name "auditoria_*.md" -mtime +90 -delete >> /var/backups/protagoniza/auditoria-catalogo/auditoria.log 2>&1
   ```
 - **Como consultar os relatórios na VPS:**
   ```bash
