@@ -153,7 +153,8 @@ protagoniza/
 - **Armazenamento seguro de senhas:** hash `PBKDF2-HMAC-SHA256` (nunca texto puro).
 - **Sessões seguras:** access token JWT de 15 minutos mantido apenas em memória + refresh token rotativo em cookie `HttpOnly`/`SameSite=Strict`/`Secure`, duração máxima de **24 horas**, detecção de reuso com revogação da família (`auth_sessions`, `V16`), cabeçalho CSRF `X-Protagoniza-Sessao: 1` e revogação persistente no logout (`revoked_access_tokens`).
 - **Recuperação de senha por e-mail:** validada em produção via SMTP STARTTLS, com token de uso único (30 min, armazenado apenas como hash SHA-256) e invalidação imediata das sessões anteriores via `password_version`.
-- **Proteção contra abuso:** `limit_req` no Nginx para autenticação (`10r/m`) e uploads (`30r/m`), limite de 5 envios de currículo/60 s por conta no backend (`429`), bloqueio de buscas simultâneas na Jooble (`429`) e `/actuator` bloqueado (`404`) na borda pública.
+- **Proteção contra abuso, proxies e cabeçalhos HTTP:** `limit_req` no Nginx por IP real confiável (`set_real_ip_from` restrito ao gateway `/32` do Caddy), `X-Real-IP` / último IP em `ControladorConta.chaveCliente` com memória estritamente limitada (`2.048` entradas), limite de 5 envios de currículo/60 s por conta (`429`), bloqueio de buscas simultâneas na Jooble (`429`), `/actuator` bloqueado (`404`), cabeçalhos `Content-Security-Policy` (`script-src 'self'`, `frame-ancestors 'none'`), `Permissions-Policy`, `COOP`, `CORP`, `X-Frame-Options: DENY`, `nosniff`, HSTS preparado no Caddy (`infra/caddy/Caddyfile`) e containers endurecidos (`read_only: true`, `cap_drop: [ALL]`, `no-new-privileges:true`, usuários não-root explícitos).
+- **Análise contínua e comunicação responsável:** workflows preparados em `.github/workflows/codeql.yml` e `.github/dependabot.yml`; política de relato responsável em [SECURITY.md](SECURITY.md) e resumo de auditoria em [docs/auditoria-seguranca.md](docs/auditoria-seguranca.md).
 - **Currículos PDF:** processados localmente em memória/temporário (até 2 MiB e 10 páginas), descartados ao término sem registro em logs; PDFs exportados em *Meu currículo* também são gerados sob demanda em memória.
 - **Exclusão de conta e aviso definitivo:** exclusão transacional em cascata na base ativa com registro técnico em `exclusoes.jsonl` (volume `vps-privacy-ledger`) para reaplicação em eventuais restaurações; rota pública [`/privacidade`](https://protagoniza.duckdns.org/privacidade) com identificação pública (**Amanda Sá**) e canal oficial `protagoniza.carreiras@gmail.com`.
 
@@ -214,12 +215,13 @@ Acesse `http://localhost:4200` (API em `http://localhost:8080/api/v1/status`). P
 
 | Suíte | Resultado | Referência / Rodada |
 | --- | --- | --- |
-| **Backend (Maven `clean verify`, Java 21 + Testcontainers PostgreSQL 17)** | **124 / 124 aprovados** (inclui `TesteDisponibilidadeCursos` em `America/Sao_Paulo`, preservação de metas e contagem dinâmica) | Branch `feat/tutorial-e-temas` (`2026-12-29`) |
-| **Frontend (Angular Vitest `ng test --watch=false`)** | **61 / 61 aprovados** (inclui `tema.spec.ts`, tutorial, orientação inicial, contagem dinâmica e ofertas encerradas no plano) | Branch `feat/tutorial-e-temas` (`2026-12-29`) |
-| **Frontend build de produção (`ng build`)** | **Aprovado** | Branch `feat/tutorial-e-temas` (`2026-12-29`) |
-| **Playwright E2E (5 projetos: Chromium, Firefox, WebKit, Android, iPhone)** | **176 / 176 execuções** (`64` casos únicos em `20` arquivos, incluindo `tutorial-e-temas.spec.ts` e contagem dinâmica em `cursos.spec.ts`) | Branch `feat/tutorial-e-temas` (`2026-12-29`) |
-| **Scripts Python (`unittest`: importador + backups + HMAC + auditoria de catálogo)** | **18 / 18 aprovados** | Branch `feat/tutorial-e-temas` (`2026-12-29`) |
-| **Composição Docker + jornadas + backup/restore isolado** | **Aprovado** | Branch `feat/tutorial-e-temas` (`2026-12-29`) |
+| **Backend (Maven `clean verify`, Java 21 + Testcontainers PostgreSQL 17)** | **128 / 128 aprovados** (inclui `TesteDisponibilidadeCursos` e `TesteProtecaoProxyELimite`) | Branch `feat/security-hardening` (`2026-12-31`) |
+| **Frontend (Angular Vitest `ng test --watch=false`)** | **61 / 61 aprovados** (inclui `tema.spec.ts`, tutorial, orientação inicial, contagem dinâmica e ofertas encerradas no plano) | Branch `feat/security-hardening` (`2026-12-31`) |
+| **Frontend build de produção (`ng build`)** | **Aprovado** | Branch `feat/security-hardening` (`2026-12-31`) |
+| **Playwright E2E (5 projetos: Chromium, Firefox, WebKit, Android, iPhone)** | **176 / 176 execuções** (`64` casos únicos em `20` arquivos, validado com CSP e containers endurecidos) | Branch `feat/security-hardening` (`2026-12-31`) |
+| **Scripts Python (`unittest`: importador + backups + HMAC + auditoria de catálogo)** | **18 / 18 aprovados** | Branch `feat/security-hardening` (`2026-12-31`) |
+| **Composição Docker endurecida + jornadas + backup/restore isolado** | **Aprovado** | Branch `feat/security-hardening` (`2026-12-31`) |
+| **Segurança (OWASP ZAP Baseline + Active Scan, Trivy, OSV, Gitleaks)** | **Aprovado localmente** (`ZAP Baseline: 64 PASS / 0 FAIL`, `ZAP Active: 140 PASS / 0 FAIL`, `Gitleaks: 0`, `OSV Java: 0`, `npm runtime: 0`) | Branch `feat/security-hardening` (`2026-12-31`) |
 
 > *Nota metodológica:* todas as suítes acima (`124` Maven, `61` Angular, `18` Python, `validar_composicao.py` e `176/176` Playwright nos 5 projetos) foram executadas integralmente na branch `feat/tutorial-e-temas` após os ajustes de tutorial, temas e disponibilidade do catálogo. O ensaio completo de restauração isolada a partir do Google Drive foi validado em produção na entrega `V22` (`6a2262b`).
 
@@ -247,7 +249,7 @@ Set-Location ..; py -3 -B scripts/testes/ambiente_e2e.py down
 
 - **Arquitetura e dados:** [Arquitetura](docs/arquitetura.md) · [Modelo de dados (`V1`–`V22`)](docs/modelo-dados.md) · [API REST](docs/api.md) · [Jornadas profissionais](docs/jornadas.md) · [Guia da usuária (`/como-usar`)](docs/guia-da-usuaria.md) · [Normalização das afinidades](docs/normalizacao-afinidades.md)
 - **Currículos e catálogo:** [Análise de currículo](docs/analise-curriculo.md) · [Gerador de currículo](docs/gerador-curriculo.md) · [Importação do catálogo](docs/importacao-catalogo.md) · [Disponibilidade de ofertas](docs/disponibilidade-ofertas-cursos.md) · [Pesquisa PUCRS (futura)](docs/ampliacao-catalogo-pucrs.md)
-- **Operação, segurança e integrações:** [Segurança e privacidade](docs/seguranca-e-privacidade.md) · [Integração Jooble](docs/integracao-jooble.md) · [Manual de produção (VPS)](docs/deploy.md) · [Backup externo criptografado](docs/backup-externo-criptografado.md) · [Correção de sessão e questionário](docs/correcao-sessao-e-questionario.md) · [Revisão de segurança](docs/revisao-seguranca.md)
+- **Operação, segurança e integrações:** [Política de Segurança (`SECURITY.md`)](SECURITY.md) · [Auditoria e endurecimento de segurança](docs/auditoria-seguranca.md) · [Segurança e privacidade](docs/seguranca-e-privacidade.md) · [Integração Jooble](docs/integracao-jooble.md) · [Manual de produção (VPS)](docs/deploy.md) · [Backup externo criptografado](docs/backup-externo-criptografado.md) · [Correção de sessão e questionário](docs/correcao-sessao-e-questionario.md) · [Revisão de segurança](docs/revisao-seguranca.md)
 - **Qualidade e auditorias:** [Estratégia de testes](docs/testes.md) · [Testes E2E Playwright](docs/testes-e2e-playwright.md) · [Matriz de cobertura E2E](docs/matriz-cobertura-e2e.md) · [Relatório de auditoria funcional (histórico 26/12/2026)](docs/relatorio-auditoria-funcional.md)
 
 ---

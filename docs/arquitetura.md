@@ -78,8 +78,8 @@ sequenceDiagram
 
 ## Infraestrutura Docker e Nginx
 
-- `compose.vps.yaml` isola `postgres` na rede interna `database` (sem porta exposta), conecta `backend` às redes `application` e `database`, e expõe apenas `frontend` (Nginx não privilegiado na porta `8080`, publicado em `127.0.0.1:${HTTP_PORT:-8088}`).
-- O Nginx aplica `limit_req` separado para autenticação (`10r/m`, rajada `5`) e análise de currículos (`30r/m`, rajada `10`), bloqueia `/actuator` (`404`), expõe `/healthz` e adiciona cabeçalhos `X-Content-Type-Options`, `Referrer-Policy` e `X-Frame-Options`.
+- `compose.vps.yaml` isola `postgres` na rede interna `database` (`internal: true`, sem porta exposta, `no-new-privileges:true`), conecta `backend` às redes `application` e `database` (`USER 10001:10001`, `cap_drop: [ALL]`, `read_only: true`, `tmpfs /tmp`), e expõe apenas `frontend` (Nginx não privilegiado `USER 101:101`, `cap_drop: [ALL]`, `read_only: true`, `tmpfs` para `/tmp`, `/var/cache/nginx` e `/var/run`, publicado em `127.0.0.1:${HTTP_PORT:-8088}`).
+- O Nginx aplica `set_real_ip_from ${PROTAGONIZA_NGINX_TRUSTED_PROXY}` (IP `/32` do proxy Caddy), preserva `X-Forwarded-Proto`, aplica `limit_req` por IP real para autenticação (`10r/m`, rajada `5`), refresh (`30r/m`, rajada `10`) e análise de currículos (`30r/m`, rajada `10`), bloqueia `/actuator` (`404`), expõe `/healthz`, desduplica cabeçalhos da API e adiciona `Content-Security-Policy`, `Permissions-Policy`, `COOP`, `CORP`, `X-Content-Type-Options`, `Referrer-Policy` e `X-Frame-Options`. HSTS (`max-age=31536000`) fica preparado na borda HTTPS em [infra/caddy/Caddyfile](../infra/caddy/Caddyfile). Detalhes em [auditoria-seguranca.md](auditoria-seguranca.md).
 
 ## Decisões arquiteturais
 
