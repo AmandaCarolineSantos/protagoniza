@@ -39,6 +39,7 @@ def gerar_override():
         .replace("rate=10r/m;", "rate=600r/m;")
         .replace("rate=30r/m;", "rate=600r/m;")
         .replace("rate=${PROTAGONIZA_NGINX_UPLOAD_RATE};", "rate=600r/m;")
+        .replace("${PROTAGONIZA_NGINX_TRUSTED_PROXY}", "127.0.0.1/32")
         .replace("burst=5 nodelay;", "burst=100 nodelay;")
         .replace("burst=10 nodelay;", "burst=100 nodelay;")
     )

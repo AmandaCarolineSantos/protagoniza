@@ -142,13 +142,32 @@ class ControladorConta {
         return null;
     }
 
-    private static String chaveCliente(HttpServletRequest request) {
+    static String chaveCliente(HttpServletRequest request) {
+        String realIp = request.getHeader("X-Real-IP");
+        if (realIp != null && !realIp.isBlank()) {
+            return normalizarChaveCliente(realIp);
+        }
         String forwarded = request.getHeader("X-Forwarded-For");
         if (forwarded != null && !forwarded.isBlank()) {
-            int virgula = forwarded.indexOf(',');
-            return (virgula > 0 ? forwarded.substring(0, virgula) : forwarded).strip();
+            // Usa o ultimo IP da cadeia (anexado pelo proxy confiavel mais proximo), nunca o primeiro fornecido pelo cliente.
+            int ultimaVirgula = forwarded.lastIndexOf(',');
+            String ultimo = (ultimaVirgula >= 0 ? forwarded.substring(ultimaVirgula + 1) : forwarded);
+            if (!ultimo.isBlank()) {
+                return normalizarChaveCliente(ultimo);
+            }
         }
-        return request.getRemoteAddr();
+        return normalizarChaveCliente(request.getRemoteAddr());
+    }
+
+    private static String normalizarChaveCliente(String valor) {
+        if (valor == null) {
+            return "desconhecido";
+        }
+        String limpo = valor.strip();
+        if (limpo.isEmpty()) {
+            return "desconhecido";
+        }
+        return limpo.length() > 64 ? limpo.substring(0, 64) : limpo;
     }
 
     record DadosCadastro(@NotBlank @Size(max = 150) String name,

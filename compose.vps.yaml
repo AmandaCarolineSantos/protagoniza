@@ -23,6 +23,8 @@ services:
       timeout: 3s
       retries: 12
     networks: [database]
+    security_opt:
+      - no-new-privileges:true
     mem_limit: 384m
     cpus: '0.30'
     restart: unless-stopped
@@ -72,6 +74,13 @@ services:
       start_period: 90s
       retries: 8
     networks: [application, database]
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
+    read_only: true
+    tmpfs:
+      - /tmp:rw,noexec,nosuid,size=64m
     mem_limit: 768m
     cpus: '0.60'
     restart: unless-stopped
@@ -82,6 +91,7 @@ services:
       context: ./frontend
       args:
         PROTAGONIZA_NGINX_UPLOAD_RATE: ${PROTAGONIZA_NGINX_UPLOAD_RATE:-30r/m}
+        PROTAGONIZA_NGINX_TRUSTED_PROXY: ${PROTAGONIZA_NGINX_TRUSTED_PROXY:-127.0.0.1/32}
     ports:
       - "127.0.0.1:${HTTP_PORT:-8088}:8080"
     depends_on:
@@ -92,6 +102,15 @@ services:
       timeout: 3s
       retries: 6
     networks: [application]
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
+    read_only: true
+    tmpfs:
+      - /tmp:rw,noexec,nosuid,size=16m
+      - /var/cache/nginx:rw,noexec,nosuid,size=16m
+      - /var/run:rw,noexec,nosuid,size=4m
     mem_limit: 96m
     cpus: '0.10'
     restart: unless-stopped
