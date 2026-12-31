@@ -28,7 +28,9 @@ interface RepositorioMeta extends JpaRepository<Meta, Long> {
     Optional<Meta> buscarMetaParaConclusao(@Param("goalId") long goalId, @Param("userId") long userId);
 
     @Query("""
-            select count(goal.id) as total, count(goal.completedAt) as completed
+            select count(goal.id) as total,
+                   sum(case when goal.status = br.com.protagoniza.meta.StatusMeta.CONCLUIDA then 1 else 0 end) as completed,
+                   sum(case when goal.status = br.com.protagoniza.meta.StatusMeta.EM_ANDAMENTO then 1 else 0 end) as inProgress
             from Meta goal where goal.user.id = :userId
             """)
     ContagemMetas contarProgresso(@Param("userId") long userId);
@@ -36,6 +38,8 @@ interface RepositorioMeta extends JpaRepository<Meta, Long> {
     interface ContagemMetas {
         long getTotal();
 
-        long getCompleted();
+        Long getCompleted();
+
+        Long getInProgress();
     }
 }

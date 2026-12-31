@@ -1,7 +1,9 @@
 package br.com.protagoniza.curso;
 
+import java.text.Normalizer;
 import java.time.LocalDate;
 import java.util.List;
+import java.util.Locale;
 
 import br.com.protagoniza.curso.ControladorCatalogoCursos.ResumoCurso;
 import org.springframework.jdbc.core.simple.JdbcClient;
@@ -9,6 +11,9 @@ import org.springframework.stereotype.Repository;
 
 @Repository
 class RepositorioCatalogoCursos {
+    private static final String ACENTOS_ORIGEM = "áàâãäéèêëíìîïóòôõöúùûüçñ";
+    private static final String ACENTOS_DESTINO = "aaaaaeeeeiiiiooooouuuucn";
+
     private final JdbcClient jdbc;
 
     RepositorioCatalogoCursos(JdbcClient jdbc) {
@@ -17,7 +22,13 @@ class RepositorioCatalogoCursos {
 
     List<ResumoCurso> listar(Long skillId, String institution, boolean freeCertificateOnly,
                              boolean availableOnly, int page, LocalDate hoje) {
-        String where = construirFiltro(skillId, institution, freeCertificateOnly, availableOnly);
+        return listar(skillId, institution, freeCertificateOnly, availableOnly, null, page, hoje);
+    }
+
+    List<ResumoCurso> listar(Long skillId, String institution, boolean freeCertificateOnly,
+                             boolean availableOnly, String queryTerm, int page, LocalDate hoje) {
+        String termoNormalizado = normalizarTermo(queryTerm);
+        String where = construirFiltro(skillId, institution, freeCertificateOnly, availableOnly, termoNormalizado);
         String consulta = """
                 SELECT id, title, institution, description, duration_minutes, access_url, certificate_type,
                        enrollment_deadline, language, last_verified_at,
@@ -34,7 +45,7 @@ class RepositorioCatalogoCursos {
                 """;
         JdbcClient.StatementSpec query = vincularFiltros(
                 jdbc.sql(consulta).param("offset", (long) page * 20).param("hoje", hoje),
-                skillId, institution);
+                skillId, institution, termoNormalizado);
         return query.query((result, row) -> new ResumoCurso(result.getLong("id"),
                 result.getString("title"), result.getString("institution"), result.getString("description"),
                 result.getObject("duration_minutes", Integer.class), result.getString("access_url"), true,
@@ -46,10 +57,18 @@ class RepositorioCatalogoCursos {
                 result.getObject("last_verified_at", LocalDate.class))).list();
     }
 
-    long contar(Long skillId, String institution, boolean freeCertificateOnly, boolean availableOnly, LocalDate hoje) {
+    long contar(Long skillId, String institution, boolean freeCertificateOnly,
+                boolean availableOnly, LocalDate hoje) {
+        return contar(skillId, institution, freeCertificateOnly, availableOnly, null, hoje);
+    }
+
+    long contar(Long skillId, String institution, boolean freeCertificateOnly,
+                boolean availableOnly, String queryTerm, LocalDate hoje) {
+        String termoNormalizado = normalizarTermo(queryTerm);
         String consulta = "SELECT COUNT(*) FROM courses course "
-                + construirFiltro(skillId, institution, freeCertificateOnly, availableOnly);
-        JdbcClient.StatementSpec query = vincularFiltros(jdbc.sql(consulta).param("hoje", hoje), skillId, institution);
+                + construirFiltro(skillId, institution, freeCertificateOnly, availableOnly, termoNormalizado);
+        JdbcClient.StatementSpec query = vincularFiltros(jdbc.sql(consulta).param("hoje", hoje),
+                skillId, institution, termoNormalizado);
         return query.query(Long.class).single();
     }
 
@@ -65,7 +84,8 @@ class RepositorioCatalogoCursos {
         return query.query(String.class).list();
     }
 
-    private static String construirFiltro(Long skillId, String institution, boolean freeCertificateOnly, boolean availableOnly) {
+    private static String construirFiltro(Long skillId, String institution, boolean freeCertificateOnly,
+                                          boolean availableOnly, String termoNormalizado) {
         StringBuilder where = new StringBuilder("WHERE course.is_free IS TRUE");
         if (availableOnly) {
             where.append(" AND ").append(DisponibilidadeCursos.INSCRICOES_ABERTAS);
@@ -79,16 +99,61 @@ class RepositorioCatalogoCursos {
         if (freeCertificateOnly) {
             where.append(" AND course.certificate_type = 'GRATUITO'");
         }
+        if (termoNormalizado != null) {
+            where.append("""
+                     AND (
+                        translate(lower(course.title), '%s', '%s') LIKE :termo ESCAPE '\\'
+                        OR translate(lower(course.institution), '%s', '%s') LIKE :termo ESCAPE '\\'
+                        OR translate(lower(course.description), '%s', '%s') LIKE :termo ESCAPE '\\'
+                        OR EXISTS (
+                            SELECT 1
+                            FROM course_skills cs
+                            JOIN skills s ON s.id = cs.skill_id
+                            WHERE cs.course_id = course.id
+                              AND translate(lower(s.name), '%s', '%s') LIKE :termo ESCAPE '\\'
+                        )
+                        OR EXISTS (
+                            SELECT 1
+                            FROM course_skills cs
+                            JOIN skill_synonyms syn ON syn.skill_id = cs.skill_id
+                            WHERE cs.course_id = course.id
+                              AND translate(lower(syn.name), '%s', '%s') LIKE :termo ESCAPE '\\'
+                        )
+                    )""".formatted(
+                    ACENTOS_ORIGEM, ACENTOS_DESTINO,
+                    ACENTOS_ORIGEM, ACENTOS_DESTINO,
+                    ACENTOS_ORIGEM, ACENTOS_DESTINO,
+                    ACENTOS_ORIGEM, ACENTOS_DESTINO,
+                    ACENTOS_ORIGEM, ACENTOS_DESTINO
+            ));
+        }
         return where.toString();
     }
 
-    private static JdbcClient.StatementSpec vincularFiltros(JdbcClient.StatementSpec query, Long skillId, String institution) {
+    private static JdbcClient.StatementSpec vincularFiltros(JdbcClient.StatementSpec query, Long skillId,
+                                                            String institution, String termoNormalizado) {
         if (skillId != null) {
             query = query.param("skillId", skillId);
         }
         if (institution != null) {
             query = query.param("institution", institution);
         }
+        if (termoNormalizado != null) {
+            String escapado = termoNormalizado
+                    .replace("\\", "\\\\")
+                    .replace("%", "\\%")
+                    .replace("_", "\\_");
+            query = query.param("termo", "%" + escapado + "%");
+        }
         return query;
+    }
+
+    private static String normalizarTermo(String termo) {
+        if (termo == null || termo.isBlank()) {
+            return null;
+        }
+        String semAcento = Normalizer.normalize(termo.strip().toLowerCase(Locale.ROOT), Normalizer.Form.NFD)
+                .replaceAll("\\p{M}+", "");
+        return semAcento.isBlank() ? null : semAcento;
     }
 }

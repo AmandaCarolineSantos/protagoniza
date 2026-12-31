@@ -38,7 +38,7 @@ test.describe('Plano de desenvolvimento — geração, estimativas e validação
     // Desmarca curso -> volta para instrução inicial
     await checkboxes.first().uncheck();
     await expect(
-      page.getByText('Marque cursos abaixo para calcular o tempo estimado de estudo.'),
+      page.getByText('Marque cursos abaixo para montar seu plano de estudos e estimar a duração.'),
     ).toBeVisible();
 
     // Gera metas a partir das competências faltantes

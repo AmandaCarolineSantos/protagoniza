@@ -12,27 +12,41 @@ import { CartaoCurso } from './cartao-curso';
 import { EstadoInscricaoCurso } from './estado-inscricao-curso';
 import {
   Curso,
+  CursoEstudo,
   ApiCapacitacao,
   EstimativaPlano,
   FiltrosCursos,
   Oportunidade,
   PreviaPlano,
+  ResumoPlanoEstudos,
+  StatusCursoEstudo,
   formatarCargaHoraria,
   formatarDataCivil,
   rotuloCertificado,
+  rotuloStatusCursoEstudo,
 } from './learning-api';
 
 @Component({
-  imports: [ReactiveFormsModule, CartaoCurso],
+  imports: [ReactiveFormsModule, CartaoCurso, RouterLink],
   styles: `
     .grade-filtros-cursos {
       display: grid;
       grid-template-columns: repeat(2, minmax(0, 1fr));
       gap: 0.75rem;
     }
+    .campo-busca-largo {
+      grid-column: 1 / -1;
+    }
+    .busca-competencia-inline {
+      display: grid;
+      gap: 0.4rem;
+    }
     @media (max-width: 42rem) {
       .grade-filtros-cursos {
         grid-template-columns: minmax(0, 1fr);
+      }
+      .campo-busca-largo {
+        grid-column: auto;
       }
     }
   `,
@@ -40,21 +54,46 @@ import {
     <header class="cabecalho-pagina">
       <h1>Cursos gratuitos</h1>
       <p>
-        Cursos com acesso gratuito. A situação do certificado e os prazos constam em cada card. As
+        Cursos com acesso gratuito. Pesquise por nome, palavra-chave ou tecnologia, filtre por
+        competência ou instituição e adicione cursos diretamente ao seu plano de estudos. As
         condições das ofertas externas podem mudar e devem ser confirmadas na instituição de origem.
       </p>
     </header>
     <div class="empilhado">
       <form class="painel" [formGroup]="filtros" (ngSubmit)="filtrar()">
         <div class="grade-filtros-cursos">
+          <div class="campo campo-busca-largo">
+            <label for="busca-cursos">Buscar por nome do curso, palavra-chave ou tecnologia</label>
+            <input
+              id="busca-cursos"
+              type="search"
+              formControlName="busca"
+              maxlength="120"
+              placeholder="Ex.: Python, Excel, logística, comunicação, lógica…"
+            />
+          </div>
           <div class="campo">
-            <label for="filtro-curso">Filtrar por competência</label>
-            <select id="filtro-curso" formControlName="competencia">
-              <option [ngValue]="null">Todas as competências</option>
-              @for (item of competencias(); track item.id) {
-                <option [ngValue]="item.id">{{ item.name }}</option>
-              }
-            </select>
+            <label for="busca-competencia-curso">Filtrar por competência</label>
+            <div class="busca-competencia-inline">
+              <input
+                id="busca-competencia-curso"
+                type="search"
+                [formControl]="buscaCompetencia"
+                maxlength="100"
+                placeholder="Pesquisar competência (ex.: SQL, vendas…)"
+                (input)="pesquisarCompetencias()"
+              />
+              <select
+                id="filtro-curso"
+                aria-label="Selecionar competência"
+                formControlName="competencia"
+              >
+                <option [ngValue]="null">Todas as competências</option>
+                @for (item of competencias(); track item.id) {
+                  <option [ngValue]="item.id">{{ item.name }}</option>
+                }
+              </select>
+            </div>
           </div>
           <div class="campo">
             <label for="filtro-instituicao">Instituição</label>
@@ -95,6 +134,7 @@ import {
               Carregar mais competências
             </button>
           }
+          <a class="link-acao" routerLink="/plano">Ir para meu plano de estudos</a>
         </div>
         @if (carregandoCompetencias()) {
           <p role="status">Carregando competências…</p>
@@ -103,6 +143,14 @@ import {
           <p role="alert">{{ erroCompetencias() }}</p>
         }
       </form>
+      @if (mensagemPlano()) {
+        <p class="aviso sucesso" role="status">
+          {{ mensagemPlano() }} <a routerLink="/plano">Ver no meu plano</a>
+        </p>
+      }
+      @if (erroPlano()) {
+        <p role="alert">{{ erroPlano() }}</p>
+      }
       @if (loading()) {
         <p role="status">Carregando cursos…</p>
       }
@@ -131,7 +179,16 @@ import {
       }
       <ul class="grade-cards">
         @for (course of courses(); track course.id) {
-          <li><app-cartao-curso [curso]="course" /></li>
+          <li>
+            <app-cartao-curso
+              [curso]="course"
+              [mostrarAcaoPlano]="true"
+              [noPlano]="cursosNoPlano().has(course.id)"
+              [statusPlano]="cursosNoPlano().get(course.id) ?? null"
+              [salvandoPlano]="adicionandoCursoId() === course.id"
+              (adicionarAoPlano)="adicionarAoPlano($event)"
+            />
+          </li>
         }
       </ul>
       <div class="acoes">
@@ -159,7 +216,10 @@ export class PaginaCursos {
   private readonly catalogo = inject(ApiHistoricoProfissional);
   private readonly destruicao = inject(DestroyRef);
   private paginaCompetencias = 0;
+  private termoCompetenciaAtual = '';
+  protected readonly buscaCompetencia = new FormControl('', { nonNullable: true });
   protected readonly filtros = new FormGroup({
+    busca: new FormControl('', { nonNullable: true }),
     competencia: new FormControl<number | null>(null),
     instituicao: new FormControl<string | null>(null),
     certificadoGratuito: new FormControl(false, { nonNullable: true }),
@@ -170,15 +230,22 @@ export class PaginaCursos {
   protected readonly maisCompetencias = signal(false);
   protected readonly carregandoCompetencias = signal(false);
   protected readonly erroCompetencias = signal('');
+  protected readonly cursosNoPlano = signal<Map<number, StatusCursoEstudo>>(new Map());
+  protected readonly adicionandoCursoId = signal<number | null>(null);
+  protected readonly mensagemPlano = signal('');
+  protected readonly erroPlano = signal('');
   protected readonly filtroAplicado = signal<FiltrosCursos>({
     skillId: null,
     institution: null,
     freeCertificate: false,
     availableOnly: true,
+    query: null,
   });
   protected readonly haFiltroAtivo = computed(() => {
     const f = this.filtroAplicado();
-    return Boolean(f.skillId || f.institution || f.freeCertificate || f.availableOnly === false);
+    return Boolean(
+      f.skillId || f.institution || f.freeCertificate || f.availableOnly === false || f.query,
+    );
   });
   protected readonly courses = signal<Curso[]>([]);
   protected readonly total = signal<number | null>(null);
@@ -191,6 +258,56 @@ export class PaginaCursos {
     this.carregar(0);
     this.carregarCompetencias();
     this.carregarInstituicoes(true);
+    this.carregarPlanoEstudos();
+  }
+
+  private carregarPlanoEstudos(): void {
+    this.api
+      .consultarPlanoEstudos()
+      .pipe(takeUntilDestroyed(this.destruicao))
+      .subscribe({
+        next: (resumo) => this.atualizarMapaPlano(resumo),
+        error: () => {},
+      });
+  }
+
+  private atualizarMapaPlano(resumo: ResumoPlanoEstudos): void {
+    const mapa = new Map<number, StatusCursoEstudo>();
+    for (const c of resumo.courses) {
+      mapa.set(c.courseId, c.status);
+    }
+    this.cursosNoPlano.set(mapa);
+  }
+
+  protected adicionarAoPlano(curso: Curso): void {
+    if (this.adicionandoCursoId() !== null) return;
+    this.adicionandoCursoId.set(curso.id);
+    this.mensagemPlano.set('');
+    this.erroPlano.set('');
+    this.api
+      .adicionarCursoPlanoEstudos(curso.id)
+      .pipe(
+        takeUntilDestroyed(this.destruicao),
+        finalize(() => this.adicionandoCursoId.set(null)),
+      )
+      .subscribe({
+        next: (resumo) => {
+          this.atualizarMapaPlano(resumo);
+          this.mensagemPlano.set(`"${curso.title}" foi adicionado ao seu plano de estudos.`);
+        },
+        error: (erro: HttpErrorResponse) => {
+          this.erroPlano.set(
+            erro.error?.detail ?? 'Não foi possível adicionar o curso ao seu plano de estudos.',
+          );
+        },
+      });
+  }
+
+  protected pesquisarCompetencias(): void {
+    this.termoCompetenciaAtual = this.buscaCompetencia.value.trim();
+    this.paginaCompetencias = 0;
+    this.competencias.set([]);
+    this.carregarCompetencias();
   }
 
   private carregarInstituicoes(somenteAbertos: boolean): void {
@@ -213,7 +330,7 @@ export class PaginaCursos {
     this.carregandoCompetencias.set(true);
     this.erroCompetencias.set('');
     this.catalogo
-      .listarCompetenciasCatalogo(this.paginaCompetencias, '')
+      .listarCompetenciasCatalogo(this.paginaCompetencias, this.termoCompetenciaAtual)
       .pipe(
         takeUntilDestroyed(this.destruicao),
         finalize(() => this.carregandoCompetencias.set(false)),
@@ -234,22 +351,29 @@ export class PaginaCursos {
     if (somenteAbertos !== (this.filtroAplicado().availableOnly !== false)) {
       this.carregarInstituicoes(somenteAbertos);
     }
+    const termo = this.filtros.controls.busca.value.trim();
     this.carregar(0, {
       skillId: this.filtros.controls.competencia.value,
       institution: this.filtros.controls.instituicao.value,
       freeCertificate: this.filtros.controls.certificadoGratuito.value,
       availableOnly: somenteAbertos,
+      query: termo || null,
     });
   }
 
   protected limparFiltros(): void {
     const mudouDisponibilidade = this.filtroAplicado().availableOnly === false;
     this.filtros.reset({
+      busca: '',
       competencia: null,
       instituicao: null,
       certificadoGratuito: false,
       somenteAbertos: true,
     });
+    if (this.buscaCompetencia.value) {
+      this.buscaCompetencia.reset('');
+      this.pesquisarCompetencias();
+    }
     if (mudouDisponibilidade) {
       this.carregarInstituicoes(true);
     }
@@ -258,6 +382,7 @@ export class PaginaCursos {
       institution: null,
       freeCertificate: false,
       availableOnly: true,
+      query: null,
     });
   }
 
@@ -285,7 +410,7 @@ export class PaginaCursos {
 }
 
 @Component({
-  imports: [RouterLink, EstadoInscricaoCurso],
+  imports: [RouterLink, ReactiveFormsModule, EstadoInscricaoCurso],
   styles: `
     .resumo-plano {
       display: grid;
@@ -300,6 +425,93 @@ export class PaginaCursos {
     .resumo-plano .rodape-card {
       margin-top: auto;
       padding-top: 0.6rem;
+    }
+    .indicadores-estudos {
+      display: grid;
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+      gap: var(--esp-2);
+      margin: 0.75rem 0;
+    }
+    .indicador-estudo {
+      background: var(--fundo);
+      border: 1px solid var(--borda);
+      border-radius: var(--raio-p);
+      padding: 0.75rem 0.9rem;
+      display: grid;
+      gap: 0.15rem;
+    }
+    .indicador-estudo strong {
+      font-size: 1.45rem;
+      color: var(--roxo);
+      line-height: 1.1;
+    }
+    .indicador-estudo.concluido strong {
+      color: var(--verde);
+    }
+    .indicador-estudo span {
+      font-size: 0.85rem;
+      color: var(--suave);
+    }
+    .lista-cursos-salvos {
+      list-style: none;
+      padding: 0;
+      margin: 0.85rem 0 0;
+      display: grid;
+      gap: 0.85rem;
+    }
+    .card-curso-salvo {
+      background: var(--fundo);
+      border: 1px solid var(--borda);
+      border-radius: var(--raio-p);
+      padding: 0.95rem 1.05rem;
+      display: grid;
+      gap: 0.65rem;
+    }
+    .card-curso-salvo.concluido {
+      border-color: var(--verde-borda);
+    }
+    .topo-curso-salvo {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      align-items: flex-start;
+      gap: 0.6rem;
+    }
+    .controles-curso-salvo {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 0.65rem;
+    }
+    .controles-curso-salvo select {
+      width: auto;
+      min-width: 11rem;
+      min-height: 2.35rem;
+      padding: 0.35rem 0.65rem;
+      font-size: 0.9rem;
+    }
+    .convite-curriculo {
+      background: var(--lilas);
+      border: 1px solid var(--violeta);
+      border-radius: var(--raio-p);
+      padding: 0.95rem 1.05rem;
+      display: grid;
+      gap: 0.7rem;
+    }
+    .grade-curriculo-curso {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 0.65rem;
+    }
+    .barra-salvar-plano {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 0.75rem;
+      margin-top: 0.85rem;
+      padding-top: 0.85rem;
+      border-top: 1px solid var(--borda);
     }
     .lista-competencias-plano {
       list-style: none;
@@ -377,8 +589,12 @@ export class PaginaCursos {
       border-radius: var(--raio-p);
     }
     @media (max-width: 48rem) {
-      .resumo-plano {
+      .resumo-plano,
+      .grade-curriculo-curso {
         grid-template-columns: minmax(0, 1fr);
+      }
+      .indicadores-estudos {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
       }
     }
   `,
@@ -386,13 +602,302 @@ export class PaginaCursos {
     <header class="cabecalho-pagina">
       <h1>Meu plano de desenvolvimento</h1>
       <p>
-        Acompanhe as competências necessárias para sua profissão desejada, selecione cursos apenas
-        para estimar seu tempo de estudo e gere suas metas. Acessar um curso não conclui uma meta
-        automaticamente — você registra cada conquista em Minhas metas.
+        Monte e salve seu plano de estudos selecionando os cursos gratuitos abaixo ou pelo catálogo,
+        acompanhe o andamento de cada curso e gerencie suas metas. Concluir um curso não conclui
+        metas nem altera suas competências automaticamente — você mantém controle total.
       </p>
     </header>
-    @if (preview(); as plan) {
-      <div class="empilhado">
+
+    <div class="empilhado">
+      <section class="painel" aria-labelledby="titulo-meus-cursos">
+        <div class="cabecalho-linha">
+          <div>
+            <h2 id="titulo-meus-cursos">Meus cursos selecionados</h2>
+            <p class="texto-suave">
+              Cursos salvos no seu planejamento (incluindo os adicionados em Cursos gratuitos). Cada
+              curso é contabilizado uma única vez, mesmo quando atende a mais de uma competência.
+            </p>
+          </div>
+          <a class="link-acao" routerLink="/cursos">Explorar Cursos gratuitos</a>
+        </div>
+
+        @if (mensagemEstudos()) {
+          <p class="aviso sucesso" role="status">{{ mensagemEstudos() }}</p>
+        }
+        @if (erroEstudos()) {
+          <p role="alert">{{ erroEstudos() }}</p>
+        }
+
+        @if (planoEstudos(); as estudos) {
+          @if (estudos.summary.totalCourses === 0) {
+            <p class="aviso-sem-curso">
+              Você ainda não salvou cursos no seu plano de estudos. Marque os cursos desejados na
+              seção abaixo e clique em <strong>Salvar meu plano de estudos</strong>, ou adicione
+              cursos diretamente em <a routerLink="/cursos">Cursos gratuitos</a>.
+            </p>
+          } @else {
+            <div class="indicadores-estudos">
+              <div class="indicador-estudo">
+                <strong>{{ estudos.summary.totalCourses }}</strong>
+                <span>Cursos selecionados</span>
+              </div>
+              <div class="indicador-estudo">
+                <strong>{{ estudos.summary.notStartedCount }}</strong>
+                <span>Não iniciados</span>
+              </div>
+              <div class="indicador-estudo">
+                <strong>{{ estudos.summary.inProgressCount }}</strong>
+                <span>Em andamento</span>
+              </div>
+              <div class="indicador-estudo concluido">
+                <strong>{{ estudos.summary.completedCount }}</strong>
+                <span>Concluídos ({{ estudos.summary.completionPercent }}%)</span>
+              </div>
+            </div>
+
+            <div class="cabecalho-linha">
+              <label for="progresso-cursos-plano">Progresso dos cursos</label>
+              <strong>{{ estudos.summary.completionPercent }}%</strong>
+            </div>
+            <progress
+              id="progresso-cursos-plano"
+              [value]="estudos.summary.completionPercent"
+              max="100"
+            ></progress>
+
+            <p class="texto-suave" style="margin-top: 0.65rem">
+              Carga horária total:
+              <strong>{{ formatarCargaHoraria(estudos.summary.totalMinutes) }}</strong> · Concluídos:
+              <strong>{{ formatarCargaHoraria(estudos.summary.completedMinutes) }}</strong> ·
+              Restante estimada:
+              <strong>{{ formatarCargaHoraria(estudos.summary.remainingMinutes) }}</strong>
+              @if (estudos.summary.estimatedRemainingWeeks !== null) {
+                · Estimativa restante:
+                <strong>{{ estudos.summary.estimatedRemainingWeeks }} semana(s)</strong>
+              } @else if (estudos.summary.weeklyLearningHours === null) {
+                · <a routerLink="/perfil">Informe horas semanais no perfil</a> para estimar semanas.
+              }
+            </p>
+            @if (estudos.summary.remainingDurationIncomplete) {
+              <p class="texto-suave">
+                Algum curso ainda não concluído não informa a carga horária oficial; a estimativa
+                considera apenas as durações conhecidas.
+              </p>
+            }
+
+            <ul class="lista-cursos-salvos" aria-label="Cursos salvos no plano de estudos">
+              @for (curso of estudos.courses; track curso.courseId) {
+                <li class="card-curso-salvo" [class.concluido]="curso.status === 'CONCLUIDO'">
+                  <div class="topo-curso-salvo">
+                    <div>
+                      <a [href]="curso.accessUrl" target="_blank" rel="noopener noreferrer"
+                        ><strong>{{ curso.title }}</strong></a
+                      >
+                      · <span class="texto-suave">{{ curso.institution }}</span>
+                      <div class="etiquetas-curso" style="margin-top: 0.35rem">
+                        <span
+                          class="rotulo"
+                          [class.sucesso]="curso.status === 'CONCLUIDO'"
+                          [class.alerta]="curso.status === 'EM_ANDAMENTO'"
+                        >
+                          {{ rotuloStatusCursoEstudo(curso.status) }}
+                        </span>
+                        <span class="rotulo">{{
+                          formatarCargaHoraria(curso.durationMinutes)
+                        }}</span>
+                        <span
+                          class="rotulo"
+                          [class.sucesso]="curso.certificateType === 'GRATUITO'"
+                        >
+                          {{ rotuloCertificado(curso.certificateType) }}
+                        </span>
+                        <app-estado-inscricao-curso
+                          [dataLimite]="curso.enrollmentDeadline"
+                          [aberta]="curso.enrollmentOpen"
+                        />
+                        @if (curso.addedToResume) {
+                          <span class="rotulo sucesso">No meu currículo</span>
+                        }
+                      </div>
+                    </div>
+                  </div>
+
+                  @if (curso.enrollmentOpen === false) {
+                    <p class="texto-suave" style="margin: 0">
+                      Inscrições encerradas na instituição de origem. Seu curso permanece preservado
+                      no histórico e você pode continuar acompanhando o andamento normalmente.
+                    </p>
+                  }
+
+                  @if (confirmandoRemocaoId() === curso.courseId) {
+                    <div class="aviso-sem-curso" role="region" aria-label="Confirmar remoção de curso">
+                      <p style="margin: 0 0 0.5rem">
+                        Este curso já possui progresso registrado ({{
+                          rotuloStatusCursoEstudo(curso.status)
+                        }}). Deseja removê-lo do seu plano de estudos?
+                      </p>
+                      <div class="acoes">
+                        <button
+                          type="button"
+                          class="perigo"
+                          [disabled]="salvandoEstudos()"
+                          (click)="confirmarRemocaoCurso(curso.courseId)"
+                        >
+                          Confirmar remoção
+                        </button>
+                        <button
+                          type="button"
+                          class="secundario"
+                          [disabled]="salvandoEstudos()"
+                          (click)="confirmandoRemocaoId.set(null)"
+                        >
+                          Cancelar
+                        </button>
+                      </div>
+                    </div>
+                  } @else {
+                    <div class="controles-curso-salvo">
+                      <label [for]="'status-curso-' + curso.courseId">Status:</label>
+                      <select
+                        [id]="'status-curso-' + curso.courseId"
+                        [value]="curso.status"
+                        [disabled]="salvandoEstudos()"
+                        (change)="alterarStatusCurso(curso, $any($event.target).value)"
+                      >
+                        <option value="NAO_INICIADO">Não iniciado</option>
+                        <option value="EM_ANDAMENTO">Em andamento</option>
+                        <option value="CONCLUIDO">Concluído</option>
+                      </select>
+                      @if (curso.status === 'CONCLUIDO' && !curso.addedToResume) {
+                        <button
+                          type="button"
+                          class="secundario"
+                          [disabled]="salvandoEstudos()"
+                          (click)="abrirFormularioCurriculo(curso)"
+                        >
+                          Adicionar ao meu currículo
+                        </button>
+                      }
+                      <button
+                        type="button"
+                        class="secundario"
+                        [disabled]="salvandoEstudos()"
+                        (click)="solicitarRemocaoCurso(curso)"
+                      >
+                        Remover do plano
+                      </button>
+                    </div>
+                  }
+
+                  @if (conviteCurriculoCursoId() === curso.courseId && !curso.addedToResume) {
+                    <div
+                      class="convite-curriculo"
+                      role="region"
+                      aria-label="Adicionar curso concluído ao currículo"
+                    >
+                      @if (!editandoCurriculoCurso()) {
+                        <p style="margin: 0">
+                          <strong
+                            >Parabéns! Você concluiu este curso. Deseja adicioná-lo ao seu
+                            currículo?</strong
+                          >
+                        </p>
+                        <p class="texto-suave" style="margin: 0">
+                          Você poderá revisar todos os dados antes da inclusão. Nenhum certificado ou
+                          link de credencial será inventado automaticamente.
+                        </p>
+                        <div class="acoes">
+                          <button type="button" (click)="abrirFormularioCurriculo(curso)">
+                            Adicionar ao meu currículo
+                          </button>
+                          <button
+                            type="button"
+                            class="secundario"
+                            (click)="dispensarConviteCurriculo()"
+                          >
+                            Agora não
+                          </button>
+                        </div>
+                      } @else {
+                        <form [formGroup]="formCurriculoCurso" (ngSubmit)="confirmarInclusaoCurriculo(curso)">
+                          <p style="margin: 0 0 0.5rem">
+                            <strong>Revisar curso antes de incluir no Meu currículo</strong>
+                          </p>
+                          <div class="grade-curriculo-curso">
+                            <div class="campo">
+                              <label [for]="'cur-nome-' + curso.courseId">Nome do curso</label>
+                              <input
+                                [id]="'cur-nome-' + curso.courseId"
+                                formControlName="name"
+                                maxlength="180"
+                                required
+                              />
+                            </div>
+                            <div class="campo">
+                              <label [for]="'cur-inst-' + curso.courseId">Instituição</label>
+                              <input
+                                [id]="'cur-inst-' + curso.courseId"
+                                formControlName="institution"
+                                maxlength="150"
+                              />
+                            </div>
+                            <div class="campo">
+                              <label [for]="'cur-horas-' + curso.courseId"
+                                >Carga horária em horas (opcional)</label
+                              >
+                              <input
+                                [id]="'cur-horas-' + curso.courseId"
+                                type="number"
+                                min="1"
+                                max="10000"
+                                formControlName="workloadHours"
+                              />
+                            </div>
+                            <div class="campo">
+                              <label [for]="'cur-data-' + curso.courseId"
+                                >Data de conclusão (opcional)</label
+                              >
+                              <input
+                                [id]="'cur-data-' + curso.courseId"
+                                type="date"
+                                formControlName="completedOn"
+                              />
+                            </div>
+                          </div>
+                          @if (erroCurriculoCurso()) {
+                            <p role="alert">{{ erroCurriculoCurso() }}</p>
+                          }
+                          <div class="acoes" style="margin-top: 0.65rem">
+                            <button type="submit" [disabled]="salvandoCurriculoCurso()">
+                              {{
+                                salvandoCurriculoCurso()
+                                  ? 'Adicionando…'
+                                  : 'Confirmar inclusão no currículo'
+                              }}
+                            </button>
+                            <button
+                              type="button"
+                              class="secundario"
+                              [disabled]="salvandoCurriculoCurso()"
+                              (click)="dispensarConviteCurriculo()"
+                            >
+                              Agora não
+                            </button>
+                          </div>
+                        </form>
+                      }
+                    </div>
+                  }
+                </li>
+              }
+            </ul>
+          }
+        } @else if (carregandoEstudos()) {
+          <p role="status">Carregando seus cursos selecionados…</p>
+        }
+      </section>
+
+      @if (preview(); as plan) {
         <div class="resumo-plano">
           <section class="painel">
             <h2>Objetivo profissional</h2>
@@ -409,9 +914,11 @@ export class PaginaCursos {
             </p>
           </section>
           <section class="painel">
-            <h2>Estimativa de estudo</h2>
+            <h2>Estimativa da seleção atual</h2>
             <p class="texto-suave">
-              A estimativa considera apenas os cursos selecionados com carga horária conhecida.
+              A estimativa considera apenas os cursos selecionados abaixo com carga horária
+              conhecida. Clique em <strong>Salvar meu plano de estudos</strong> para preservar sua
+              seleção.
             </p>
             @if (!plan.courses.length) {
               <p>
@@ -419,7 +926,7 @@ export class PaginaCursos {
                 competências e metas continuam disponíveis normalmente.
               </p>
             } @else if (selecionados().size === 0) {
-              <p>Marque cursos abaixo para calcular o tempo estimado de estudo.</p>
+              <p>Marque cursos abaixo para montar seu plano de estudos e estimar a duração.</p>
             } @else if (estimativa(); as resultado) {
               @if (resultado.totalMinutes === null) {
                 <p role="status">
@@ -492,7 +999,23 @@ export class PaginaCursos {
         </section>
 
         <section class="painel">
-          <h2>Competências a desenvolver</h2>
+          <div class="cabecalho-linha">
+            <div>
+              <h2>Competências a desenvolver</h2>
+              <p class="texto-suave">
+                Marque os cursos gratuitos que deseja incluir no seu plano de estudos e salve abaixo.
+              </p>
+            </div>
+            @if (plan.courses.length > 0) {
+              <button
+                type="button"
+                [disabled]="salvandoEstudos()"
+                (click)="salvarPlanoEstudos()"
+              >
+                {{ salvandoEstudos() ? 'Salvando…' : 'Salvar meu plano de estudos' }}
+              </button>
+            }
+          </div>
           @if (plan.missingSkills.length === 0) {
             <p>Todas as competências do catálogo para essa profissão foram informadas.</p>
           } @else {
@@ -515,9 +1038,9 @@ export class PaginaCursos {
                         <input
                           class="curso-plano-check"
                           type="checkbox"
-                          [attr.aria-label]="'Incluir ' + course.title + ' na estimativa'"
+                          [attr.aria-label]="'Selecionar ' + course.title + ' para o plano de estudos'"
                           [checked]="selecionados().has(course.id)"
-                          [disabled]="course.enrollmentOpen === false"
+                          [disabled]="course.enrollmentOpen === false && !selecionados().has(course.id)"
                           (change)="alternarCurso(course.id)"
                         />
                         <div class="curso-plano-corpo">
@@ -560,23 +1083,48 @@ export class PaginaCursos {
                 </li>
               }
             </ul>
+            @if (plan.courses.length > 0) {
+              <div class="barra-salvar-plano">
+                <span class="texto-suave">
+                  {{ selecionados().size }} curso(s) marcado(s) na prévia.
+                </span>
+                <button
+                  type="button"
+                  [disabled]="salvandoEstudos()"
+                  (click)="salvarPlanoEstudos()"
+                >
+                  {{ salvandoEstudos() ? 'Salvando…' : 'Salvar meu plano de estudos' }}
+                </button>
+              </div>
+            }
           }
         </section>
-      </div>
-    } @else if (error()) {
-      <section class="painel">
-        <p [attr.role]="indisponivel() ? null : 'alert'">{{ error() }}</p>
-        <p><a routerLink="/perfil">Abrir perfil</a></p>
-      </section>
-    } @else {
-      <p role="status">Carregando a prévia do plano…</p>
-    }
+      } @else if (error()) {
+        <section class="painel">
+          <p [attr.role]="indisponivel() ? null : 'alert'">{{ error() }}</p>
+          <p><a routerLink="/perfil">Abrir perfil</a></p>
+        </section>
+      } @else {
+        <p role="status">Carregando a prévia do plano…</p>
+      }
+    </div>
   `,
 })
 export class PaginaPlano {
   protected readonly rotuloCertificado = rotuloCertificado;
+  protected readonly rotuloStatusCursoEstudo = rotuloStatusCursoEstudo;
   protected readonly formatarCargaHoraria = formatarCargaHoraria;
   protected readonly preview = signal<PreviaPlano | null>(null);
+  protected readonly planoEstudos = signal<ResumoPlanoEstudos | null>(null);
+  protected readonly carregandoEstudos = signal(false);
+  protected readonly salvandoEstudos = signal(false);
+  protected readonly mensagemEstudos = signal('');
+  protected readonly erroEstudos = signal('');
+  protected readonly confirmandoRemocaoId = signal<number | null>(null);
+  protected readonly conviteCurriculoCursoId = signal<number | null>(null);
+  protected readonly editandoCurriculoCurso = signal(false);
+  protected readonly salvandoCurriculoCurso = signal(false);
+  protected readonly erroCurriculoCurso = signal('');
   protected readonly error = signal('');
   protected readonly indisponivel = signal(false);
   protected readonly selecionados = signal(new Set<number>());
@@ -584,9 +1132,72 @@ export class PaginaPlano {
   protected readonly erroEstimativa = signal('');
   protected readonly gerando = signal(false);
   protected readonly erroGeracao = signal('');
+  protected readonly formCurriculoCurso = new FormGroup({
+    name: new FormControl('', { nonNullable: true, validators: [Validators.required, Validators.maxLength(180)] }),
+    institution: new FormControl('', { nonNullable: true, validators: [Validators.maxLength(150)] }),
+    workloadHours: new FormControl<number | null>(null),
+    completedOn: new FormControl('', { nonNullable: true }),
+  });
   private readonly api = inject(ApiCapacitacao);
+  private readonly destruicao = inject(DestroyRef);
+
+  constructor() {
+    this.api
+      .consultarPlano()
+      .pipe(takeUntilDestroyed(this.destruicao))
+      .subscribe({
+        next: (plan) => {
+          this.preview.set(plan);
+          this.sincronizarMarcacoesDaPrevia();
+        },
+        error: (error: HttpErrorResponse) => {
+          this.indisponivel.set(error.status === 409);
+          this.error.set(error.error?.detail ?? 'Não foi possível carregar o plano.');
+        },
+      });
+
+    this.carregarPlanoEstudos();
+  }
+
+  private carregarPlanoEstudos(): void {
+    this.carregandoEstudos.set(true);
+    this.api
+      .consultarPlanoEstudos()
+      .pipe(
+        takeUntilDestroyed(this.destruicao),
+        finalize(() => this.carregandoEstudos.set(false)),
+      )
+      .subscribe({
+        next: (resumo) => {
+          this.planoEstudos.set(resumo);
+          this.sincronizarMarcacoesDaPrevia();
+        },
+        error: () => this.erroEstudos.set('Não foi possível carregar os cursos selecionados.'),
+      });
+  }
+
+  private sincronizarMarcacoesDaPrevia(): void {
+    const plan = this.preview();
+    const estudos = this.planoEstudos();
+    if (!plan || !estudos) return;
+    const idsPrevia = new Set(plan.courses.map((c) => c.id));
+    const marcados = new Set<number>();
+    for (const c of estudos.courses) {
+      if (idsPrevia.has(c.courseId)) {
+        marcados.add(c.courseId);
+      }
+    }
+    this.selecionados.set(marcados);
+    if (marcados.size > 0) {
+      this.recalcularEstimativa([...marcados]);
+    } else {
+      this.estimativa.set(null);
+    }
+  }
 
   protected alternarCurso(id: number): void {
+    this.mensagemEstudos.set('');
+    this.erroEstudos.set('');
     this.selecionados.update((anteriores) => {
       const proximos = new Set(anteriores);
       if (!proximos.delete(id)) proximos.add(id);
@@ -596,17 +1207,186 @@ export class PaginaPlano {
     this.erroEstimativa.set('');
     const ids = [...this.selecionados()];
     if (ids.length === 0) return;
-    this.api.estimarPlano(ids).subscribe({
-      next: (resultado) => {
-        if (
-          ids.length === this.selecionados().size &&
-          ids.every((i) => this.selecionados().has(i))
-        ) {
-          this.estimativa.set(resultado);
-        }
-      },
-      error: () => this.erroEstimativa.set('Não foi possível estimar o tempo de estudo.'),
+    this.recalcularEstimativa(ids);
+  }
+
+  private recalcularEstimativa(ids: number[]): void {
+    this.api
+      .estimarPlano(ids)
+      .pipe(takeUntilDestroyed(this.destruicao))
+      .subscribe({
+        next: (resultado) => {
+          if (
+            ids.length === this.selecionados().size &&
+            ids.every((i) => this.selecionados().has(i))
+          ) {
+            this.estimativa.set(resultado);
+          }
+        },
+        error: () => this.erroEstimativa.set('Não foi possível estimar o tempo de estudo.'),
+      });
+  }
+
+  protected salvarPlanoEstudos(): void {
+    if (this.salvandoEstudos()) return;
+    this.salvandoEstudos.set(true);
+    this.mensagemEstudos.set('');
+    this.erroEstudos.set('');
+
+    // Preserva cursos adicionados pelo catalogo /cursos fora da previa da profissao atual
+    const idsPrevia = new Set((this.preview()?.courses ?? []).map((c) => c.id));
+    const preservadosForaDaPrevia = (this.planoEstudos()?.courses ?? [])
+      .map((c) => c.courseId)
+      .filter((id) => !idsPrevia.has(id));
+    const idsFinais = [...new Set([...preservadosForaDaPrevia, ...this.selecionados()])];
+
+    this.api
+      .salvarPlanoEstudos(idsFinais)
+      .pipe(
+        takeUntilDestroyed(this.destruicao),
+        finalize(() => this.salvandoEstudos.set(false)),
+      )
+      .subscribe({
+        next: (resumo) => {
+          this.planoEstudos.set(resumo);
+          this.sincronizarMarcacoesDaPrevia();
+          this.mensagemEstudos.set('Plano de estudos salvo com sucesso.');
+        },
+        error: (erro: HttpErrorResponse) => {
+          this.erroEstudos.set(
+            erro.error?.detail ?? 'Não foi possível salvar seu plano de estudos.',
+          );
+        },
+      });
+  }
+
+  protected alterarStatusCurso(curso: CursoEstudo, novoStatus: StatusCursoEstudo): void {
+    if (this.salvandoEstudos() || curso.status === novoStatus) return;
+    this.salvandoEstudos.set(true);
+    this.mensagemEstudos.set('');
+    this.erroEstudos.set('');
+    this.api
+      .atualizarStatusCursoEstudo(curso.courseId, novoStatus)
+      .pipe(
+        takeUntilDestroyed(this.destruicao),
+        finalize(() => this.salvandoEstudos.set(false)),
+      )
+      .subscribe({
+        next: (resumo) => {
+          this.planoEstudos.set(resumo);
+          this.mensagemEstudos.set(
+            `Status de "${curso.title}" atualizado para ${rotuloStatusCursoEstudo(novoStatus)}.`,
+          );
+          if (novoStatus === 'CONCLUIDO' && !curso.addedToResume) {
+            this.conviteCurriculoCursoId.set(curso.courseId);
+            this.editandoCurriculoCurso.set(false);
+            this.erroCurriculoCurso.set('');
+          } else if (this.conviteCurriculoCursoId() === curso.courseId) {
+            this.dispensarConviteCurriculo();
+          }
+        },
+        error: (erro: HttpErrorResponse) => {
+          this.erroEstudos.set(
+            erro.error?.detail ?? 'Não foi possível atualizar o status do curso.',
+          );
+        },
+      });
+  }
+
+  protected solicitarRemocaoCurso(curso: CursoEstudo): void {
+    if (this.salvandoEstudos()) return;
+    this.mensagemEstudos.set('');
+    this.erroEstudos.set('');
+    if (curso.status !== 'NAO_INICIADO') {
+      this.confirmandoRemocaoId.set(curso.courseId);
+      return;
+    }
+    this.confirmarRemocaoCurso(curso.courseId);
+  }
+
+  protected confirmarRemocaoCurso(courseId: number): void {
+    if (this.salvandoEstudos()) return;
+    this.salvandoEstudos.set(true);
+    this.mensagemEstudos.set('');
+    this.erroEstudos.set('');
+    this.api
+      .removerCursoPlanoEstudos(courseId)
+      .pipe(
+        takeUntilDestroyed(this.destruicao),
+        finalize(() => this.salvandoEstudos.set(false)),
+      )
+      .subscribe({
+        next: (resumo) => {
+          this.confirmandoRemocaoId.set(null);
+          if (this.conviteCurriculoCursoId() === courseId) {
+            this.dispensarConviteCurriculo();
+          }
+          this.planoEstudos.set(resumo);
+          this.sincronizarMarcacoesDaPrevia();
+          this.mensagemEstudos.set('Curso removido do seu plano de estudos.');
+        },
+        error: (erro: HttpErrorResponse) => {
+          this.erroEstudos.set(erro.error?.detail ?? 'Não foi possível remover o curso do plano.');
+        },
+      });
+  }
+
+  protected abrirFormularioCurriculo(curso: CursoEstudo): void {
+    this.conviteCurriculoCursoId.set(curso.courseId);
+    this.editandoCurriculoCurso.set(true);
+    this.erroCurriculoCurso.set('');
+    const horas =
+      curso.durationMinutes != null && curso.durationMinutes >= 60
+        ? Math.round(curso.durationMinutes / 60)
+        : null;
+    const hojeIso = new Date().toISOString().slice(0, 10);
+    this.formCurriculoCurso.setValue({
+      name: curso.title,
+      institution: curso.institution,
+      workloadHours: horas,
+      completedOn: curso.completedAt ? curso.completedAt.slice(0, 10) : hojeIso,
     });
+  }
+
+  protected dispensarConviteCurriculo(): void {
+    this.conviteCurriculoCursoId.set(null);
+    this.editandoCurriculoCurso.set(false);
+    this.erroCurriculoCurso.set('');
+  }
+
+  protected confirmarInclusaoCurriculo(curso: CursoEstudo): void {
+    if (this.salvandoCurriculoCurso() || this.formCurriculoCurso.invalid) {
+      this.erroCurriculoCurso.set('Informe o nome do curso antes de confirmar.');
+      return;
+    }
+    this.salvandoCurriculoCurso.set(true);
+    this.erroCurriculoCurso.set('');
+    const { name, institution, workloadHours, completedOn } = this.formCurriculoCurso.getRawValue();
+    this.api
+      .adicionarCursoAoCurriculo(curso.courseId, {
+        name: name.trim(),
+        institution: institution.trim() || null,
+        workloadHours: workloadHours ? Number(workloadHours) : null,
+        completedOn: completedOn || null,
+      })
+      .pipe(
+        takeUntilDestroyed(this.destruicao),
+        finalize(() => this.salvandoCurriculoCurso.set(false)),
+      )
+      .subscribe({
+        next: () => {
+          this.dispensarConviteCurriculo();
+          this.mensagemEstudos.set(
+            `"${name.trim()}" foi adicionado à seção de cursos e certificações do seu currículo.`,
+          );
+          this.carregarPlanoEstudos();
+        },
+        error: (erro: HttpErrorResponse) => {
+          this.erroCurriculoCurso.set(
+            erro.error?.detail ?? 'Não foi possível adicionar o curso ao currículo.',
+          );
+        },
+      });
   }
 
   protected gerarMetas(): void {
@@ -621,16 +1401,6 @@ export class PaginaPlano {
       error: () => {
         this.erroGeracao.set('Não foi possível criar as metas do plano.');
         this.gerando.set(false);
-      },
-    });
-  }
-
-  constructor() {
-    this.api.consultarPlano().subscribe({
-      next: (plan) => this.preview.set(plan),
-      error: (error: HttpErrorResponse) => {
-        this.indisponivel.set(error.status === 409);
-        this.error.set(error.error?.detail ?? 'Não foi possível carregar o plano.');
       },
     });
   }

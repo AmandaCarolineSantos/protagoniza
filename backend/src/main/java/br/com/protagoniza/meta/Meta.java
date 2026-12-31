@@ -4,6 +4,8 @@ import br.com.protagoniza.conta.ContaUsuaria;
 import br.com.protagoniza.plano.PlanoDesenvolvimento;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
+import jakarta.persistence.EnumType;
+import jakarta.persistence.Enumerated;
 import jakarta.persistence.FetchType;
 import jakarta.persistence.GeneratedValue;
 import jakarta.persistence.GenerationType;
@@ -34,6 +36,10 @@ public class Meta {
     @Column(nullable = false)
     private String title;
 
+    @Enumerated(EnumType.STRING)
+    @Column(nullable = false, length = 20)
+    private StatusMeta status = StatusMeta.PENDENTE;
+
     @Column(name = "completed_at")
     private Instant completedAt;
 
@@ -57,6 +63,10 @@ public class Meta {
         return developmentPlan == null ? null : developmentPlan.id();
     }
 
+    StatusMeta status() {
+        return status;
+    }
+
     Instant concluidaEm() {
         return completedAt;
     }
@@ -65,9 +75,18 @@ public class Meta {
         this.title = title;
     }
 
-    void concluir() {
-        if (completedAt == null) {
-            completedAt = Instant.now().truncatedTo(ChronoUnit.MICROS);
+    void alterarStatus(StatusMeta novoStatus) {
+        this.status = novoStatus;
+        if (novoStatus == StatusMeta.CONCLUIDA) {
+            if (completedAt == null) {
+                completedAt = Instant.now().truncatedTo(ChronoUnit.MICROS);
+            }
+        } else {
+            completedAt = null;
         }
+    }
+
+    void concluir() {
+        alterarStatus(StatusMeta.CONCLUIDA);
     }
 }

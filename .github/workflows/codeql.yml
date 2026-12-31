@@ -2,7 +2,7 @@ name: CodeQL
 
 on:
   push:
-    branches: [main, feat/security-hardening]
+    branches: [main, 'feat/**']
   pull_request:
     branches: [main]
   workflow_dispatch:

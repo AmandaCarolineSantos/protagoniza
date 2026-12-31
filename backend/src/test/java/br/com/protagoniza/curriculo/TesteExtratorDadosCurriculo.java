@@ -239,4 +239,42 @@ class TesteExtratorDadosCurriculo {
         assertThat(dados.formacoes()).hasSize(1);
         assertThat(dados.idiomas()).hasSize(2);
     }
+
+    @Test
+    void reconheceCargoEEmpresaQuandoEmpresaApareceAntesDoCargoEmLinhaUnicaOuDuasLinhas() {
+        String texto = """
+                Juliana Ferreira
+                juliana.ferreira@example.test
+
+                Experiência profissional
+                Banco Horizonte S.A. — Analista Financeira
+                01/2022 - Atual
+                Conciliação bancária e relatórios gerenciais.
+
+                Hospital São Lucas
+                Enfermeira Assistencial
+                03/2019 - 12/2021
+                Atendimento em clínica médica e prontuário eletrônico.
+
+                Coordenadora de Projetos | Instituto Conecta
+                02/2017 - 02/2019
+                Gestão de cronogramas e equipes multidisciplinares.
+                """;
+
+        DadosEstruturadosCurriculo dados = ExtratorDadosCurriculo.extrair(texto);
+
+        assertThat(dados.experiencias()).hasSize(3);
+
+        var exp1 = dados.experiencias().get(0);
+        assertThat(exp1.role()).isEqualTo("Analista Financeira");
+        assertThat(exp1.organization()).isEqualTo("Banco Horizonte S.A.");
+
+        var exp2 = dados.experiencias().get(1);
+        assertThat(exp2.role()).isEqualTo("Enfermeira Assistencial");
+        assertThat(exp2.organization()).isEqualTo("Hospital São Lucas");
+
+        var exp3 = dados.experiencias().get(2);
+        assertThat(exp3.role()).isEqualTo("Coordenadora de Projetos");
+        assertThat(exp3.organization()).isEqualTo("Instituto Conecta");
+    }
 }

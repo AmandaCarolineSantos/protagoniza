@@ -132,7 +132,7 @@ describe('PaginaMetas', () => {
     btnConcluir.click();
     fixture.detectChanges();
     expect(el.textContent).toContain(
-      'Deseja marcar esta meta como concluída? Atualmente, essa ação não pode ser desfeita.',
+      'Deseja marcar esta meta como concluída? Caso marque por engano, você poderá reabri-la a qualquer momento.',
     );
 
     // Confirma conclusão -> 100%
@@ -152,5 +152,75 @@ describe('PaginaMetas', () => {
 
     expect(el.textContent).toContain('100%');
     expect(el.textContent).toContain('Parabéns!');
+  });
+
+  it('permite reabrir meta concluída e excluir meta pessoal mediante confirmação', () => {
+    const http = TestBed.inject(HttpTestingController);
+    const fixture = TestBed.createComponent(PaginaMetas);
+    fixture.detectChanges();
+    http.expectOne('/api/v1/goals?page=0').flush({
+      items: [
+        {
+          id: 20,
+          title: 'Revisar LinkedIn',
+          developmentPlanId: null,
+          status: 'CONCLUIDA',
+          completedAt: '2026-12-31T12:00:00Z',
+        },
+      ],
+      hasNext: false,
+    });
+    http
+      .expectOne('/api/v1/goals/progress')
+      .flush({ completed: 1, inProgress: 0, pending: 0, total: 1, percent: 100 });
+    fixture.detectChanges();
+
+    const el: HTMLElement = fixture.nativeElement;
+    const btnReabrir = [...el.querySelectorAll('button')].find((b) =>
+      b.textContent?.includes('Reabrir meta'),
+    )!;
+    btnReabrir.click();
+    const reqReabrir = http.expectOne({ method: 'PATCH', url: '/api/v1/goals/20/status' });
+    expect(reqReabrir.request.body).toEqual({ status: 'PENDENTE' });
+    reqReabrir.flush({
+      id: 20,
+      title: 'Revisar LinkedIn',
+      developmentPlanId: null,
+      status: 'PENDENTE',
+      completedAt: null,
+    });
+    http.expectOne('/api/v1/goals?page=0').flush({
+      items: [
+        {
+          id: 20,
+          title: 'Revisar LinkedIn',
+          developmentPlanId: null,
+          status: 'PENDENTE',
+          completedAt: null,
+        },
+      ],
+      hasNext: false,
+    });
+    http
+      .expectOne('/api/v1/goals/progress')
+      .flush({ completed: 0, inProgress: 0, pending: 1, total: 1, percent: 0 });
+    fixture.detectChanges();
+
+    const btnExcluir = [...el.querySelectorAll('button')].find((b) =>
+      b.textContent?.includes('Excluir'),
+    )!;
+    btnExcluir.click();
+    fixture.detectChanges();
+    const btnConfirmarExclusao = [...el.querySelectorAll('button')].find((b) =>
+      b.textContent?.includes('Confirmar exclusão'),
+    )!;
+    btnConfirmarExclusao.click();
+    http.expectOne({ method: 'DELETE', url: '/api/v1/goals/20' }).flush(null);
+    http.expectOne('/api/v1/goals?page=0').flush({ items: [], hasNext: false });
+    http
+      .expectOne('/api/v1/goals/progress')
+      .flush({ completed: 0, inProgress: 0, pending: 0, total: 0, percent: 0 });
+    fixture.detectChanges();
+    expect(el.textContent).toContain('Meta pessoal excluída com sucesso.');
   });
 });

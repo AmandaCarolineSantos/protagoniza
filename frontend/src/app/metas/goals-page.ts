@@ -10,26 +10,40 @@ import {
   signal,
   viewChild,
 } from '@angular/core';
-import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { takeUntilDestroyed, toSignal } from '@angular/core/rxjs-interop';
 import { FormControl, ReactiveFormsModule, Validators } from '@angular/forms';
 import { RouterLink } from '@angular/router';
 import { Observable, finalize, forkJoin } from 'rxjs';
 import { Icone } from '../compartilhado/icone';
-import { ApiMetas, Meta, ProgressoMetas } from './goals-api';
+import { ApiMetas, Meta, ProgressoMetas, StatusMeta, statusEfetivoMeta } from './goals-api';
 
-export type FiltroMetas = 'TODAS' | 'PENDENTES' | 'CONCLUIDAS';
+export type FiltroMetas = 'TODAS' | 'PENDENTES' | 'EM_ANDAMENTO' | 'CONCLUIDAS';
 
 const ITENS_INICIAIS_SECAO = 20;
 
 export function ordenarMetasPendentesPrimeiro(metas: Meta[]): Meta[] {
+  const ordem = (meta: Meta): number => {
+    const st = statusEfetivoMeta(meta);
+    if (st === 'EM_ANDAMENTO') return 0;
+    if (st === 'PENDENTE') return 1;
+    return 2;
+  };
   return [...metas].sort((a, b) => {
-    const aConcluida = a.completedAt !== null ? 1 : 0;
-    const bConcluida = b.completedAt !== null ? 1 : 0;
-    if (aConcluida !== bConcluida) {
-      return aConcluida - bConcluida;
+    const diff = ordem(a) - ordem(b);
+    if (diff !== 0) {
+      return diff;
     }
     return b.id - a.id;
   });
+}
+
+function normalizarTituloMeta(valor: string): string {
+  return valor
+    .trim()
+    .toLowerCase()
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .replace(/\s+/g, ' ');
 }
 
 @Component({
@@ -37,7 +51,7 @@ export function ordenarMetasPendentesPrimeiro(metas: Meta[]): Meta[] {
   styles: `
     .resumo-metricas {
       display: grid;
-      grid-template-columns: repeat(3, minmax(0, 1fr));
+      grid-template-columns: repeat(4, minmax(0, 1fr));
       gap: var(--esp-3);
       margin-bottom: var(--esp-3);
     }
@@ -56,6 +70,9 @@ export function ordenarMetasPendentesPrimeiro(metas: Meta[]): Meta[] {
     }
     .metrica-valor.pendente {
       color: var(--alerta-texto);
+    }
+    .metrica-valor.andamento {
+      color: var(--roxo-acao);
     }
     .metrica-valor.concluida {
       color: var(--verde);
@@ -181,9 +198,36 @@ export function ordenarMetasPendentesPrimeiro(metas: Meta[]): Meta[] {
       white-space: nowrap;
       flex-shrink: 0;
     }
+    .rotulo.andamento {
+      background: var(--lilas);
+      color: var(--roxo);
+      white-space: nowrap;
+      flex-shrink: 0;
+    }
     .rotulo.sucesso {
       white-space: nowrap;
       flex-shrink: 0;
+    }
+    .seletor-status-meta {
+      display: flex;
+      align-items: center;
+      gap: 0.45rem;
+      flex-wrap: wrap;
+    }
+    .seletor-status-meta select {
+      width: auto;
+      min-width: 10.5rem;
+      min-height: 2.4rem;
+      padding: 0.35rem 0.65rem;
+      font-size: 0.9rem;
+    }
+    .aviso-duplicidade {
+      background: var(--alerta-fundo);
+      color: var(--alerta-texto);
+      border-radius: var(--raio-p);
+      padding: 0.65rem 0.85rem;
+      font-size: 0.9rem;
+      margin: 0;
     }
     .card-meta-acoes {
       display: flex;
@@ -232,7 +276,7 @@ export function ordenarMetasPendentesPrimeiro(metas: Meta[]): Meta[] {
     }
     @media (max-width: 42rem) {
       .resumo-metricas {
-        grid-template-columns: repeat(3, minmax(0, 1fr));
+        grid-template-columns: repeat(2, minmax(0, 1fr));
         gap: var(--esp-2);
       }
       .card-meta {
@@ -277,6 +321,10 @@ export function ordenarMetasPendentesPrimeiro(metas: Meta[]): Meta[] {
             <div class="metrica">
               <span class="metrica-valor pendente">{{ pendentesTotal() }}</span>
               <span class="metrica-rotulo">Pendentes</span>
+            </div>
+            <div class="metrica">
+              <span class="metrica-valor andamento">{{ emAndamentoTotal() }}</span>
+              <span class="metrica-rotulo">Em andamento</span>
             </div>
             <div class="metrica">
               <span class="metrica-valor concluida">{{ summary.completed }}</span>
@@ -328,6 +376,15 @@ export function ordenarMetasPendentesPrimeiro(metas: Meta[]): Meta[] {
             <button
               type="button"
               class="secundario filtro-botao"
+              [class.ativo]="filtro() === 'EM_ANDAMENTO'"
+              [attr.aria-pressed]="filtro() === 'EM_ANDAMENTO'"
+              (click)="definirFiltro('EM_ANDAMENTO')"
+            >
+              Em andamento ({{ contagemEmAndamentoCarregadas() }})
+            </button>
+            <button
+              type="button"
+              class="secundario filtro-botao"
               [class.ativo]="filtro() === 'CONCLUIDAS'"
               [attr.aria-pressed]="filtro() === 'CONCLUIDAS'"
               (click)="definirFiltro('CONCLUIDAS')"
@@ -367,7 +424,7 @@ export function ordenarMetasPendentesPrimeiro(metas: Meta[]): Meta[] {
         } @else if (metasPlanoVisiveis().length > 0) {
           <ul class="lista-cards-metas" aria-label="Lista de metas do plano de desenvolvimento">
             @for (goal of metasPlanoVisiveis(); track goal.id) {
-              <li class="card-meta" [class.concluida]="goal.completedAt !== null">
+              <li class="card-meta" [class.concluida]="statusMeta(goal) === 'CONCLUIDA'">
                 <div class="card-meta-topo">
                   <div class="card-meta-identidade">
                     <span class="icone-painel"><app-icone nome="curso" /></span>
@@ -376,45 +433,62 @@ export function ordenarMetasPendentesPrimeiro(metas: Meta[]): Meta[] {
                       <span class="card-meta-subtitulo">Meta do plano de desenvolvimento</span>
                     </div>
                   </div>
-                  @if (goal.completedAt) {
+                  @if (statusMeta(goal) === 'CONCLUIDA') {
                     <span class="rotulo sucesso">Concluída</span>
+                  } @else if (statusMeta(goal) === 'EM_ANDAMENTO') {
+                    <span class="rotulo andamento">Em andamento</span>
                   } @else {
                     <span class="rotulo pendente">Pendente</span>
                   }
                 </div>
 
-                @if (!goal.completedAt) {
-                  @if (confirmandoConclusaoId() === goal.id) {
-                    <div
-                      class="confirmacao-conclusao"
-                      role="region"
-                      aria-label="Confirmar conclusão da meta"
-                    >
-                      <p>
-                        Deseja marcar esta meta como concluída? Atualmente, essa ação não pode ser
-                        desfeita.
-                      </p>
-                      <div class="acoes">
-                        <button
-                          type="button"
-                          [disabled]="salvando()"
-                          (click)="confirmarConclusao(goal)"
-                        >
-                          Confirmar conclusão
-                        </button>
-                        <button
-                          type="button"
-                          class="secundario"
-                          [disabled]="salvando()"
-                          (click)="cancelarConclusao()"
-                        >
-                          Cancelar
-                        </button>
-                      </div>
+                @if (confirmandoConclusaoId() === goal.id) {
+                  <div
+                    class="confirmacao-conclusao"
+                    role="region"
+                    aria-label="Confirmar conclusão da meta"
+                  >
+                    <p>
+                      Deseja marcar esta meta como concluída? Caso marque por engano, você poderá
+                      reabri-la a qualquer momento.
+                    </p>
+                    <div class="acoes">
+                      <button
+                        type="button"
+                        [disabled]="salvando()"
+                        (click)="confirmarConclusao(goal)"
+                      >
+                        Confirmar conclusão
+                      </button>
+                      <button
+                        type="button"
+                        class="secundario"
+                        [disabled]="salvando()"
+                        (click)="cancelarConclusao()"
+                      >
+                        Cancelar
+                      </button>
                     </div>
-                  } @else {
-                    <div class="card-meta-acoes inicio">
-                      <a class="botao secundario" routerLink="/plano">Consultar meu plano</a>
+                  </div>
+                } @else {
+                  <div class="card-meta-acoes inicio">
+                    <a class="botao secundario" routerLink="/plano">Consultar meu plano</a>
+                    <div class="seletor-status-meta">
+                      <label class="sr-only" [for]="'status-meta-plano-' + goal.id"
+                        >Situação de {{ goal.title }}</label
+                      >
+                      <select
+                        [id]="'status-meta-plano-' + goal.id"
+                        [value]="statusMeta(goal)"
+                        [disabled]="salvando()"
+                        (change)="alterarStatusMeta(goal, $any($event.target).value)"
+                      >
+                        <option value="PENDENTE">Pendente</option>
+                        <option value="EM_ANDAMENTO">Em andamento</option>
+                        <option value="CONCLUIDA">Concluída</option>
+                      </select>
+                    </div>
+                    @if (statusMeta(goal) !== 'CONCLUIDA') {
                       <button
                         type="button"
                         [disabled]="salvando()"
@@ -422,8 +496,17 @@ export function ordenarMetasPendentesPrimeiro(metas: Meta[]): Meta[] {
                       >
                         Marcar como concluída<span class="sr-only"> {{ goal.title }}</span>
                       </button>
-                    </div>
-                  }
+                    } @else {
+                      <button
+                        type="button"
+                        class="secundario"
+                        [disabled]="salvando()"
+                        (click)="alterarStatusMeta(goal, 'PENDENTE')"
+                      >
+                        Reabrir meta<span class="sr-only"> {{ goal.title }}</span>
+                      </button>
+                    }
+                  </div>
                 }
               </li>
             }
@@ -483,6 +566,12 @@ export function ordenarMetasPendentesPrimeiro(metas: Meta[]): Meta[] {
               />
               <span class="contador-caracteres">{{ title.value.length }}/255</span>
             </div>
+            @if (avisoMetaEquivalente()) {
+              <p class="aviso-duplicidade" role="status">
+                Já existe uma meta pessoal com descrição equivalente. Você ainda pode salvá-la se
+                desejar.
+              </p>
+            }
             @if (erroFormulario()) {
               <p role="alert">{{ erroFormulario() }}</p>
             }
@@ -522,14 +611,16 @@ export function ordenarMetasPendentesPrimeiro(metas: Meta[]): Meta[] {
         } @else if (metasPessoaisVisiveis().length > 0) {
           <ul class="lista-cards-metas" aria-label="Lista de metas pessoais">
             @for (goal of metasPessoaisVisiveis(); track goal.id) {
-              <li class="card-meta" [class.concluida]="goal.completedAt !== null">
+              <li class="card-meta" [class.concluida]="statusMeta(goal) === 'CONCLUIDA'">
                 <div class="card-meta-topo">
                   <div class="card-meta-texto">
                     <strong class="card-meta-titulo">{{ goal.title }}</strong>
                     <span class="card-meta-subtitulo">Meta pessoal</span>
                   </div>
-                  @if (goal.completedAt) {
+                  @if (statusMeta(goal) === 'CONCLUIDA') {
                     <span class="rotulo sucesso">Concluída</span>
+                  } @else if (statusMeta(goal) === 'EM_ANDAMENTO') {
+                    <span class="rotulo andamento">Em andamento</span>
                   } @else {
                     <span class="rotulo pendente">Pendente</span>
                   }
@@ -542,8 +633,8 @@ export function ordenarMetasPendentesPrimeiro(metas: Meta[]): Meta[] {
                     aria-label="Confirmar conclusão da meta"
                   >
                     <p>
-                      Deseja marcar esta meta como concluída? Atualmente, essa ação não pode ser
-                      desfeita.
+                      Deseja marcar esta meta como concluída? Caso marque por engano, você poderá
+                      reabri-la a qualquer momento.
                     </p>
                     <div class="acoes">
                       <button
@@ -563,25 +654,89 @@ export function ordenarMetasPendentesPrimeiro(metas: Meta[]): Meta[] {
                       </button>
                     </div>
                   </div>
-                } @else {
-                  <div class="card-meta-acoes">
-                    <button
-                      class="secundario"
-                      type="button"
-                      [disabled]="salvando()"
-                      (click)="editar(goal)"
-                    >
-                      <app-icone nome="editar" /> Editar<span class="sr-only"> {{ goal.title }}</span>
-                    </button>
-                    @if (!goal.completedAt) {
+                } @else if (confirmandoExclusaoId() === goal.id) {
+                  <div
+                    class="confirmacao-conclusao"
+                    role="region"
+                    aria-label="Confirmar exclusão da meta pessoal"
+                  >
+                    <p>Deseja excluir esta meta pessoal permanentemente?</p>
+                    <div class="acoes">
                       <button
                         type="button"
+                        class="perigo"
                         [disabled]="salvando()"
-                        (click)="solicitarConclusao(goal)"
+                        (click)="confirmarExclusao(goal)"
                       >
-                        Marcar como concluída<span class="sr-only"> {{ goal.title }}</span>
+                        Confirmar exclusão
                       </button>
-                    }
+                      <button
+                        type="button"
+                        class="secundario"
+                        [disabled]="salvando()"
+                        (click)="cancelarExclusao()"
+                      >
+                        Cancelar
+                      </button>
+                    </div>
+                  </div>
+                } @else {
+                  <div class="card-meta-acoes">
+                    <div class="acoes">
+                      <button
+                        class="secundario"
+                        type="button"
+                        [disabled]="salvando()"
+                        (click)="editar(goal)"
+                      >
+                        <app-icone nome="editar" /> Editar<span class="sr-only">
+                          {{ goal.title }}</span
+                        >
+                      </button>
+                      <button
+                        class="secundario"
+                        type="button"
+                        [disabled]="salvando()"
+                        (click)="solicitarExclusao(goal)"
+                      >
+                        Excluir<span class="sr-only"> {{ goal.title }}</span>
+                      </button>
+                    </div>
+                    <div class="acoes">
+                      <div class="seletor-status-meta">
+                        <label class="sr-only" [for]="'status-meta-pessoal-' + goal.id"
+                          >Situação de {{ goal.title }}</label
+                        >
+                        <select
+                          [id]="'status-meta-pessoal-' + goal.id"
+                          [value]="statusMeta(goal)"
+                          [disabled]="salvando()"
+                          (change)="alterarStatusMeta(goal, $any($event.target).value)"
+                        >
+                          <option value="PENDENTE">Pendente</option>
+                          <option value="EM_ANDAMENTO">Em andamento</option>
+                          <option value="CONCLUIDA">Concluída</option>
+                        </select>
+                      </div>
+                      @if (statusMeta(goal) !== 'CONCLUIDA') {
+                        <button
+                          type="button"
+                          [disabled]="salvando()"
+                          (click)="solicitarConclusao(goal)"
+                        >
+                          Marcar como concluída<span class="sr-only"> {{ goal.title }}</span>
+                        </button>
+                      } @else {
+                        <button
+                          type="button"
+                          class="secundario"
+                          [disabled]="salvando()"
+                          (click)="alterarStatusMeta(goal, 'PENDENTE')"
+                        >
+                          Reabrir meta<span class="sr-only"> {{ goal.title }}</span>
+                        </button>
+                      }
+                    </div>
                   </div>
                 }
               </li>
@@ -617,6 +772,7 @@ export class PaginaMetas {
   protected readonly formularioAberto = signal(false);
   protected readonly editing = signal<Meta | null>(null);
   protected readonly confirmandoConclusaoId = signal<number | null>(null);
+  protected readonly confirmandoExclusaoId = signal<number | null>(null);
   protected readonly limitePlano = signal(ITENS_INICIAIS_SECAO);
   protected readonly limitePessoais = signal(ITENS_INICIAIS_SECAO);
   protected readonly carregando = signal(false);
@@ -629,19 +785,43 @@ export class PaginaMetas {
     nonNullable: true,
     validators: [Validators.required, Validators.maxLength(255)],
   });
+  private readonly tituloAtual = toSignal(this.title.valueChanges, { initialValue: '' });
+
+  protected readonly statusMeta = statusEfetivoMeta;
+
+  protected readonly emAndamentoTotal = computed(() => {
+    const resumo = this.progress();
+    if (resumo?.inProgress !== undefined) return resumo.inProgress;
+    return this.todasMetas().filter((m) => statusEfetivoMeta(m) === 'EM_ANDAMENTO').length;
+  });
 
   protected readonly pendentesTotal = computed(() => {
     const resumo = this.progress();
-    return resumo ? Math.max(0, resumo.total - resumo.completed) : 0;
+    if (resumo?.pending !== undefined) return resumo.pending;
+    return resumo ? Math.max(0, resumo.total - resumo.completed - this.emAndamentoTotal()) : 0;
   });
 
   protected readonly contagemPendentesCarregadas = computed(
-    () => this.todasMetas().filter((m) => m.completedAt === null).length,
+    () => this.todasMetas().filter((m) => statusEfetivoMeta(m) === 'PENDENTE').length,
+  );
+
+  protected readonly contagemEmAndamentoCarregadas = computed(
+    () => this.todasMetas().filter((m) => statusEfetivoMeta(m) === 'EM_ANDAMENTO').length,
   );
 
   protected readonly contagemConcluidasCarregadas = computed(
-    () => this.todasMetas().filter((m) => m.completedAt !== null).length,
+    () => this.todasMetas().filter((m) => statusEfetivoMeta(m) === 'CONCLUIDA').length,
   );
+
+  protected readonly avisoMetaEquivalente = computed(() => {
+    if (!this.formularioAberto()) return false;
+    const digitado = normalizarTituloMeta(this.tituloAtual());
+    if (!digitado) return false;
+    const editandoId = this.editing()?.id ?? null;
+    return this.metasPessoaisTotais().some(
+      (m) => m.id !== editandoId && normalizarTituloMeta(m.title) === digitado,
+    );
+  });
 
   protected readonly mensagemIncentivo = computed(() => {
     const resumo = this.progress();
@@ -775,9 +955,10 @@ export class PaginaMetas {
   }
 
   protected solicitarConclusao(goal: Meta): void {
-    if (this.salvando() || goal.completedAt !== null) return;
+    if (this.salvando() || statusEfetivoMeta(goal) === 'CONCLUIDA') return;
     this.confirmacao.set('');
     this.error.set('');
+    this.confirmandoExclusaoId.set(null);
     this.confirmandoConclusaoId.set(goal.id);
   }
 
@@ -787,8 +968,59 @@ export class PaginaMetas {
   }
 
   protected confirmarConclusao(goal: Meta): void {
-    if (this.salvando() || goal.completedAt !== null) return;
+    if (this.salvando() || statusEfetivoMeta(goal) === 'CONCLUIDA') return;
     this.executarMutacao(this.api.concluir(goal.id), 'Meta marcada como concluída.', false);
+  }
+
+  protected alterarStatusMeta(goal: Meta, novoStatus: StatusMeta): void {
+    if (this.salvando() || statusEfetivoMeta(goal) === novoStatus) return;
+    const rotulos: Record<StatusMeta, string> = {
+      PENDENTE: 'Meta reaberta como pendente.',
+      EM_ANDAMENTO: 'Meta atualizada para em andamento.',
+      CONCLUIDA: 'Meta marcada como concluída.',
+    };
+    this.executarMutacao(this.api.alterarStatus(goal.id, novoStatus), rotulos[novoStatus], false);
+  }
+
+  protected solicitarExclusao(goal: Meta): void {
+    if (this.salvando() || goal.developmentPlanId !== null) return;
+    this.confirmacao.set('');
+    this.error.set('');
+    this.confirmandoConclusaoId.set(null);
+    this.confirmandoExclusaoId.set(goal.id);
+  }
+
+  protected cancelarExclusao(): void {
+    if (this.salvando()) return;
+    this.confirmandoExclusaoId.set(null);
+  }
+
+  protected confirmarExclusao(goal: Meta): void {
+    if (this.salvando() || goal.developmentPlanId !== null) return;
+    this.error.set('');
+    this.confirmacao.set('');
+    this.salvando.set(true);
+    this.api
+      .excluir(goal.id)
+      .pipe(
+        takeUntilDestroyed(this.destruicao),
+        finalize(() => this.salvando.set(false)),
+      )
+      .subscribe({
+        next: () => {
+          this.confirmandoExclusaoId.set(null);
+          if (this.editing()?.id === goal.id) {
+            this.fecharFormulario();
+          }
+          this.confirmacao.set('Meta pessoal excluída com sucesso.');
+          this.carregar();
+        },
+        error: (erro: HttpErrorResponse) => {
+          this.error.set(
+            erro.error?.detail ?? 'Não foi possível excluir a meta pessoal. Tente novamente.',
+          );
+        },
+      });
   }
 
   private executarMutacao(
@@ -835,10 +1067,13 @@ export class PaginaMetas {
   private aplicarFiltro(metas: Meta[]): Meta[] {
     const f = this.filtro();
     if (f === 'PENDENTES') {
-      return metas.filter((m) => m.completedAt === null);
+      return metas.filter((m) => statusEfetivoMeta(m) === 'PENDENTE');
+    }
+    if (f === 'EM_ANDAMENTO') {
+      return metas.filter((m) => statusEfetivoMeta(m) === 'EM_ANDAMENTO');
     }
     if (f === 'CONCLUIDAS') {
-      return metas.filter((m) => m.completedAt !== null);
+      return metas.filter((m) => statusEfetivoMeta(m) === 'CONCLUIDA');
     }
     return metas;
   }

@@ -116,3 +116,17 @@ Exemplo de resposta — `POST /api/v1/orientacao/afinidades`:
 | Método | Rota | Auth | Status | Finalidade |
 | --- | --- | --- | --- | --- |
 | `GET` | `/api/v1/opportunities` | JWT | `200` / `409` / `502` / `503` | Consulta vagas na API Jooble usando a profissão desejada do perfil + `location` + `page`. Retorna `503` quando `PROTAGONIZA_JOOBLE_ENABLED=false` |
+
+## Acompanhamento de estudos, busca no catálogo e metas evoluídas (`V23`)
+
+| Método | Rota | Autenticação | Status | Finalidade |
+| --- | --- | --- | --- | --- |
+| `GET` | `/api/v1/study-plan` | JWT | `200` | Lista os cursos salvos no plano de estudos da usuária autenticada (com status, datas e `addedToResume`) e os indicadores consolidados (`totalCourses`, `notStartedCount`, `inProgressCount`, `completedCount`, `completionPercent`, `totalMinutes`, `completedMinutes`, `remainingMinutes`, `estimatedRemainingWeeks`). |
+| `PUT` | `/api/v1/study-plan/courses` | JWT | `200` / `400` / `409` | Sincroniza o conjunto de `courseIds` do plano de estudos preservando status/datas dos já existentes, deduplicando IDs e bloqueando novas adições com inscrições encerradas. |
+| `POST` | `/api/v1/study-plan/courses/{courseId}` | JWT | `200` / `404` / `409` | Adiciona um curso gratuito com inscrições abertas ao plano de estudos (idempotente com `ON CONFLICT DO NOTHING`). |
+| `PATCH` | `/api/v1/study-plan/courses/{courseId}/status` | JWT | `200` / `400` / `404` | Atualiza o status (`NAO_INICIADO`, `EM_ANDAMENTO`, `CONCLUIDO`) do curso no plano da usuária, permitindo reabrir cursos concluídos por engano. |
+| `DELETE` | `/api/v1/study-plan/courses/{courseId}` | JWT | `200` / `404` | Remove um curso do plano de estudos da usuária autenticada. |
+| `POST` | `/api/v1/study-plan/courses/{courseId}/resume-certification` | JWT | `200` / `404` / `409` | Inclui um curso concluído em `personal_certifications` após revisão e autorização explícita da usuária, evitando duplicidades e mantendo `credentialUrl = null` (sem inventar credenciais). |
+| `GET` | `/api/v1/courses?query=...` | JWT | `200` | Novo parâmetro opcional `query` (até 120 caracteres) para busca case-insensitive e sem diferenciação de acentuação em título, instituição, descrição, competências e sinônimos, combinável com paginação e todos os filtros existentes. |
+| `PATCH` | `/api/v1/goals/{id}/status` | JWT | `200` / `400` / `404` | Atualiza o status de uma meta da usuária (`PENDENTE`, `EM_ANDAMENTO`, `CONCLUIDA`), permitindo reabrir metas concluídas por engano. |
+| `DELETE` | `/api/v1/goals/{id}` | JWT | `204` / `404` / `409` | Exclui uma meta pessoal da usuária autenticada. Metas geradas pelo plano de desenvolvimento retornam `409 Conflict`. |

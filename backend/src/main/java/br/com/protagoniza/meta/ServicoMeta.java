@@ -32,9 +32,11 @@ class ServicoMeta {
     ProgressoMetas consultarProgresso(long userId) {
         RepositorioMeta.ContagemMetas counts = goals.contarProgresso(userId);
         long total = counts.getTotal();
-        long completed = counts.getCompleted();
+        long completed = counts.getCompleted() == null ? 0L : counts.getCompleted();
+        long inProgress = counts.getInProgress() == null ? 0L : counts.getInProgress();
+        long pending = Math.max(0L, total - completed - inProgress);
         int percent = total == 0 ? 0 : (int) Math.round(completed * 100.0 / total);
-        return new ProgressoMetas(completed, total, percent);
+        return new ProgressoMetas(completed, inProgress, pending, total, percent);
     }
 
     @Transactional
@@ -55,6 +57,23 @@ class ServicoMeta {
         Meta goal = goals.buscarMetaParaConclusao(goalId, userId).orElseThrow(ServicoMeta::metaNaoEncontrada);
         goal.concluir();
         return RespostaMeta.de(goal);
+    }
+
+    @Transactional
+    RespostaMeta alterarStatus(long userId, long goalId, StatusMeta status) {
+        Meta goal = goals.buscarMetaParaConclusao(goalId, userId).orElseThrow(ServicoMeta::metaNaoEncontrada);
+        goal.alterarStatus(status);
+        return RespostaMeta.de(goal);
+    }
+
+    @Transactional
+    void excluir(long userId, long goalId) {
+        Meta goal = goals.buscarMetaParaConclusao(goalId, userId).orElseThrow(ServicoMeta::metaNaoEncontrada);
+        if (goal.idPlanoDesenvolvimento() != null) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT,
+                    "Metas geradas pelo plano de desenvolvimento não podem ser excluídas.");
+        }
+        goals.delete(goal);
     }
 
     private static ResponseStatusException metaNaoEncontrada() {

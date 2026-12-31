@@ -2,11 +2,21 @@ import { HttpClient } from '@angular/common/http';
 import { Injectable, inject } from '@angular/core';
 import { EMPTY, expand, map, reduce } from 'rxjs';
 
+export type StatusMeta = 'PENDENTE' | 'EM_ANDAMENTO' | 'CONCLUIDA';
+
 export interface Meta {
   id: number;
   title: string;
   developmentPlanId: number | null;
+  status?: StatusMeta;
   completedAt: string | null;
+}
+
+export function statusEfetivoMeta(meta: Meta): StatusMeta {
+  if (meta.status) {
+    return meta.status;
+  }
+  return meta.completedAt !== null ? 'CONCLUIDA' : 'PENDENTE';
 }
 
 export interface PaginaResultadosMetas {
@@ -16,6 +26,8 @@ export interface PaginaResultadosMetas {
 
 export interface ProgressoMetas {
   completed: number;
+  inProgress?: number;
+  pending?: number;
   total: number;
   percent: number;
 }
@@ -64,5 +76,13 @@ export class ApiMetas {
 
   concluir(id: number) {
     return this.http.post<Meta>(`${this.url}/${id}/completion`, null);
+  }
+
+  alterarStatus(id: number, status: StatusMeta) {
+    return this.http.patch<Meta>(`${this.url}/${id}/status`, { status });
+  }
+
+  excluir(id: number) {
+    return this.http.delete<void>(`${this.url}/${id}`);
   }
 }

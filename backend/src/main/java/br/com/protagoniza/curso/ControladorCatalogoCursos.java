@@ -26,12 +26,15 @@ class ControladorCatalogoCursos {
                     @RequestParam(required = false) @Size(max = 200) String institution,
                     @RequestParam(required = false) Boolean freeCertificate,
                     @RequestParam(defaultValue = "true") boolean availableOnly,
+                    @RequestParam(required = false) @Size(max = 120) String query,
                     @RequestParam(defaultValue = "0") @Min(0) int page) {
         String instituicao = institution == null || institution.isBlank() ? null : institution.strip();
+        String termo = query == null || query.isBlank() ? null : query.strip();
         LocalDate hoje = disponibilidade.hoje();
         List<ResumoCurso> items = catalogo.listar(skillId, instituicao, Boolean.TRUE.equals(freeCertificate),
-                availableOnly, page, hoje);
-        long total = catalogo.contar(skillId, instituicao, Boolean.TRUE.equals(freeCertificate), availableOnly, hoje);
+                availableOnly, termo, page, hoje);
+        long total = catalogo.contar(skillId, instituicao, Boolean.TRUE.equals(freeCertificate),
+                availableOnly, termo, hoje);
         return new PaginaCursos(items.stream().limit(20).toList(), items.size() > 20, total);
     }
 

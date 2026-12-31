@@ -29,6 +29,24 @@ const previa = (metas: PreviaPlano['goals']): PreviaPlano => ({
   goals: metas,
 });
 
+const planoEstudosVazio = () => ({
+  courses: [],
+  summary: {
+    totalCourses: 0,
+    notStartedCount: 0,
+    inProgressCount: 0,
+    completedCount: 0,
+    completionPercent: 0,
+    totalMinutes: 0,
+    completedMinutes: 0,
+    remainingMinutes: 0,
+    coursesWithoutDuration: 0,
+    remainingDurationIncomplete: false,
+    weeklyLearningHours: 3,
+    estimatedRemainingWeeks: 0,
+  },
+});
+
 describe('Plano de desenvolvimento', () => {
   let http: HttpTestingController;
 
@@ -46,6 +64,7 @@ describe('Plano de desenvolvimento', () => {
     const pagina = TestBed.createComponent(PaginaPlano);
     pagina.detectChanges();
     http.expectOne('/api/v1/plans/preview').flush(previa([]));
+    http.expectOne('/api/v1/study-plan').flush(planoEstudosVazio());
     pagina.detectChanges();
     const el = pagina.nativeElement as HTMLElement;
     expect(el.textContent).toContain('Competência confirmada fictícia');
@@ -92,6 +111,7 @@ describe('Plano de desenvolvimento', () => {
     const pagina = TestBed.createComponent(PaginaPlano);
     pagina.detectChanges();
     http.expectOne('/api/v1/plans/preview').flush(previa([]));
+    http.expectOne('/api/v1/study-plan').flush(planoEstudosVazio());
     pagina.detectChanges();
     const el = pagina.nativeElement as HTMLElement;
     (el.querySelector('input[type=checkbox]') as HTMLInputElement).click();
@@ -108,6 +128,7 @@ describe('Plano de desenvolvimento', () => {
     const plano = previa([]);
     plano.courses[0].enrollmentOpen = false;
     http.expectOne('/api/v1/plans/preview').flush(plano);
+    http.expectOne('/api/v1/study-plan').flush(planoEstudosVazio());
     pagina.detectChanges();
     const el = pagina.nativeElement as HTMLElement;
     expect(el.textContent).toMatch(/Inscrições encerradas\s+em\s+31\/12\/2026/);
@@ -131,6 +152,7 @@ describe('Plano de desenvolvimento', () => {
       skillsWithExpiredOffers: [2, 3],
     };
     http.expectOne('/api/v1/plans/preview').flush(plano);
+    http.expectOne('/api/v1/study-plan').flush(planoEstudosVazio());
     pagina.detectChanges();
     const el = pagina.nativeElement as HTMLElement;
     expect(el.textContent).toContain(
@@ -140,5 +162,93 @@ describe('Plano de desenvolvimento', () => {
       'As ofertas gratuitas cadastradas anteriormente para esta competência estão com inscrições encerradas',
     );
     expect(el.textContent).toContain('Desenvolver competência: Competência sem curso fictícia');
+  });
+
+  it('salva o plano de estudos, atualiza status para concluído e exibe convite para o currículo', () => {
+    const pagina = TestBed.createComponent(PaginaPlano);
+    pagina.detectChanges();
+    http.expectOne('/api/v1/plans/preview').flush(previa([]));
+    http.expectOne('/api/v1/study-plan').flush(planoEstudosVazio());
+    pagina.detectChanges();
+
+    const el = pagina.nativeElement as HTMLElement;
+    (el.querySelector('input[type=checkbox]') as HTMLInputElement).click();
+    http
+      .expectOne('/api/v1/plans/preview/estimate')
+      .flush({ totalMinutes: 125, estimatedWeeks: 1 });
+    pagina.detectChanges();
+
+    const btnSalvar = Array.from(el.querySelectorAll('button')).find((b) =>
+      b.textContent?.includes('Salvar meu plano de estudos'),
+    ) as HTMLButtonElement;
+    btnSalvar.click();
+
+    const cursoSalvo = {
+      courseId: 10,
+      title: 'Curso fictício',
+      institution: 'Instituição fictícia',
+      durationMinutes: 125,
+      accessUrl: 'https://example.test/curso',
+      certificateType: 'PAGO' as const,
+      enrollmentDeadline: '2026-12-31',
+      enrollmentOpen: true,
+      skillNames: ['Competência faltante fictícia'],
+      status: 'NAO_INICIADO' as const,
+      addedAt: '2026-12-31T18:00:00Z',
+      startedAt: null,
+      completedAt: null,
+      addedToResume: false,
+    };
+    const reqSalvar = http.expectOne({ method: 'PUT', url: '/api/v1/study-plan/courses' });
+    expect(reqSalvar.request.body).toEqual({ courseIds: [10] });
+    reqSalvar.flush({
+      courses: [cursoSalvo],
+      summary: {
+        totalCourses: 1,
+        notStartedCount: 1,
+        inProgressCount: 0,
+        completedCount: 0,
+        completionPercent: 0,
+        totalMinutes: 125,
+        completedMinutes: 0,
+        remainingMinutes: 125,
+        coursesWithoutDuration: 0,
+        remainingDurationIncomplete: false,
+        weeklyLearningHours: 3,
+        estimatedRemainingWeeks: 1,
+      },
+    });
+    http
+      .expectOne('/api/v1/plans/preview/estimate')
+      .flush({ totalMinutes: 125, estimatedWeeks: 1 });
+    pagina.detectChanges();
+    expect(el.textContent).toContain('Plano de estudos salvo com sucesso.');
+
+    const selectStatus = el.querySelector<HTMLSelectElement>('#status-curso-10')!;
+    selectStatus.value = 'CONCLUIDO';
+    selectStatus.dispatchEvent(new Event('change'));
+    const reqStatus = http.expectOne({ method: 'PATCH', url: '/api/v1/study-plan/courses/10/status' });
+    expect(reqStatus.request.body).toEqual({ status: 'CONCLUIDO' });
+    reqStatus.flush({
+      courses: [{ ...cursoSalvo, status: 'CONCLUIDO', completedAt: '2026-12-31T19:00:00Z' }],
+      summary: {
+        totalCourses: 1,
+        notStartedCount: 0,
+        inProgressCount: 0,
+        completedCount: 1,
+        completionPercent: 100,
+        totalMinutes: 125,
+        completedMinutes: 125,
+        remainingMinutes: 0,
+        coursesWithoutDuration: 0,
+        remainingDurationIncomplete: false,
+        weeklyLearningHours: 3,
+        estimatedRemainingWeeks: 0,
+      },
+    });
+    pagina.detectChanges();
+    expect(el.textContent).toContain(
+      'Parabéns! Você concluiu este curso. Deseja adicioná-lo ao seu currículo?',
+    );
   });
 });

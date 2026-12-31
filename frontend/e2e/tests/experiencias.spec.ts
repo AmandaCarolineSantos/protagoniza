@@ -14,7 +14,7 @@ test.describe('Experiências profissionais', () => {
     await expect(page.getByRole('heading', { name: /Experiências/i }).first()).toBeVisible();
 
     // Datas inconsistentes (fim anterior ao início).
-    await page.getByLabel('Função ou atividade').fill('Assistente Administrativa');
+    await page.getByLabel('Cargo ou função').fill('Assistente Administrativa');
     await page.getByLabel(/Organização/i).fill('Empresa & Cia — São Paulo');
     await page.getByLabel(/Data de início/i).fill('2024-06-01');
     await page.getByLabel(/Data de término/i).fill('2023-01-01');
@@ -28,7 +28,7 @@ test.describe('Experiências profissionais', () => {
     await expect(page.getByText('Empresa & Cia — São Paulo')).toBeVisible();
 
     // Segunda experiência (atual, sem data de fim).
-    await page.getByLabel('Função ou atividade').fill('Analista Júnior');
+    await page.getByLabel('Cargo ou função').fill('Analista Júnior');
     await page.getByLabel(/Organização/i).fill('Instituto Exemplo');
     await page.getByLabel(/Data de início/i).fill('2025-03-01');
     await page.getByLabel(/Data de término/i).fill('');
@@ -42,7 +42,7 @@ test.describe('Experiências profissionais', () => {
 
     // Edição da primeira experiência.
     await page.getByRole('button', { name: /Editar/i }).first().click();
-    await page.getByLabel('Função ou atividade').fill('Assistente Sênior');
+    await page.getByLabel('Cargo ou função').fill('Assistente Sênior');
     await page.getByRole('button', { name: /Salvar edição/i }).click();
     await expect(page.locator('.lista-simples strong', { hasText: 'Assistente Sênior' })).toBeVisible();
 

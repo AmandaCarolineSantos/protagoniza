@@ -212,6 +212,23 @@ describe('Rotas e sessão', () => {
         { detail: 'Selecione a profissão desejada no perfil' },
         { status: 409, statusText: 'Conflict' },
       );
+    http.expectOne('/api/v1/study-plan').flush({
+      courses: [],
+      summary: {
+        totalCourses: 0,
+        notStartedCount: 0,
+        inProgressCount: 0,
+        completedCount: 0,
+        completionPercent: 0,
+        totalMinutes: 0,
+        completedMinutes: 0,
+        remainingMinutes: 0,
+        coursesWithoutDuration: 0,
+        remainingDurationIncomplete: false,
+        weeklyLearningHours: null,
+        estimatedRemainingWeeks: null,
+      },
+    });
     harness.detectChanges();
     const pagina = harness.routeNativeElement!;
     expect(pagina.querySelector('h1')?.textContent).toContain('Nome de teste');
@@ -301,6 +318,23 @@ describe('Rotas e sessão', () => {
     http
       .expectOne('/api/v1/plans/preview')
       .flush({ detail: 'Selecione a profissão desejada' }, { status: 409, statusText: 'Conflict' });
+    http.expectOne('/api/v1/study-plan').flush({
+      courses: [],
+      summary: {
+        totalCourses: 0,
+        notStartedCount: 0,
+        inProgressCount: 0,
+        completedCount: 0,
+        completionPercent: 0,
+        totalMinutes: 0,
+        completedMinutes: 0,
+        remainingMinutes: 0,
+        coursesWithoutDuration: 0,
+        remainingDurationIncomplete: false,
+        weeklyLearningHours: null,
+        estimatedRemainingWeeks: null,
+      },
+    });
     harness.detectChanges();
 
     const pagina = harness.routeNativeElement!;
@@ -508,6 +542,23 @@ describe('Rotas e sessão', () => {
     http
       .expectOne('/api/v1/courses/institutions')
       .flush({ items: ['Fundação Bradesco', 'Udemy'] });
+    http.expectOne('/api/v1/study-plan').flush({
+      courses: [],
+      summary: {
+        totalCourses: 0,
+        notStartedCount: 0,
+        inProgressCount: 0,
+        completedCount: 0,
+        completionPercent: 0,
+        totalMinutes: 0,
+        completedMinutes: 0,
+        remainingMinutes: 0,
+        coursesWithoutDuration: 0,
+        remainingDurationIncomplete: false,
+        weeklyLearningHours: null,
+        estimatedRemainingWeeks: null,
+      },
+    });
     pagina.detectChanges();
     const elemento: HTMLElement = pagina.nativeElement;
     const selectCompetencia = elemento.querySelector<HTMLSelectElement>('#filtro-curso')!;

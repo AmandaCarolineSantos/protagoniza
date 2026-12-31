@@ -17,7 +17,8 @@ O backend utiliza `ConfiguracaoRelogioCursos` (`Clock.system(ZoneId.of("America/
   - Permite alternar voluntariamente para *"Todas as ofertas (inclui encerradas)"* (`availableOnly=false`) para consulta histórica, mantendo filtros combinados por competência, instituição e certificado gratuito.
 - **Meu plano (`/plano`) e Minhas metas (`/metas`):**
   - **Nunca** exclui cursos encerrados do banco de dados nem metas/progresso das usuárias.
-  - Recomenda apenas ofertas abertas.
+  - Recomenda apenas ofertas abertas e impede adicionar novas ofertas com inscrições encerradas ao plano de estudos (`HTTP 409`).
+  - **Preserva integralmente cursos já selecionados em `user_study_courses` (`V23`) mesmo após o encerramento das inscrições**, exibindo aviso claro no histórico e permitindo continuar acompanhando o andamento ou concluir o curso (pois o prazo de inscrição não equivale ao prazo de conclusão).
   - Quando uma competência faltante teve ofertas anteriores encerradas (`skillsWithExpiredOffers`), exibe aviso claro na interface:
     - Se houver alternativas gratuitas abertas para a mesma competência, exibe o aviso e lista as alternativas disponíveis.
     - Se não houver nenhuma oferta aberta no momento, informa que as ofertas anteriores encerraram e reforça que a meta da usuária permanece preservada.

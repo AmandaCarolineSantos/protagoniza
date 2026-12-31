@@ -78,7 +78,7 @@ test.describe('Jornadas completas de ponta a ponta (5 perfis)', () => {
 
     // Experiência anterior
     await page.goto('/perfil/experiencias');
-    await page.getByLabel('Função ou atividade').fill('Assistente Administrativa');
+    await page.getByLabel('Cargo ou função').fill('Assistente Administrativa');
     await page.getByLabel(/Organização/i).fill('Empresa Alpha');
     await page.getByLabel(/Data de início/i).fill('2020-02-01');
     await page.getByLabel(/Data de término/i).fill('2024-06-30');

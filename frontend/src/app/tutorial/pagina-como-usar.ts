@@ -153,11 +153,11 @@ const PASSOS: PassoTutorial[] = [
   },
   {
     numero: 9,
-    titulo: 'Como gerar um plano de desenvolvimento',
+    titulo: 'Como salvar o plano de estudos e acompanhar cursos',
     icone: 'plano',
     resumo:
-      'Em Meu plano de desenvolvimento, veja as 5 competências principais da sua profissão escolhida, quais você já possui e quais ainda precisa desenvolver, com cursos gratuitos recomendados e estimativa de tempo.',
-    exemplo: 'Exemplo: marque os cursos que deseja fazer, consulte a estimativa de semanas e clique em Gerar metas do plano.',
+      'Em Meu plano de desenvolvimento, veja as 5 competências principais da sua profissão desejada, marque os cursos gratuitos que quer estudar e clique em Salvar meu plano de estudos. Depois, atualize o status de cada curso (Não iniciado, Em andamento ou Concluído) e, ao concluir, escolha se deseja registrá-lo no seu currículo após revisar os dados.',
+    exemplo: 'Exemplo: salve 2 cursos no plano, altere um para Em andamento e acompanhe as horas concluídas e as semanas restantes também na Visão geral.',
     rota: '/plano',
     rotuloBotao: 'Abrir meu plano',
     requerLogin: true,
@@ -166,11 +166,11 @@ const PASSOS: PassoTutorial[] = [
   },
   {
     numero: 10,
-    titulo: 'Como encontrar e filtrar cursos gratuitos',
+    titulo: 'Como pesquisar, filtrar e adicionar cursos gratuitos',
     icone: 'curso',
     resumo:
-      'Em Cursos gratuitos, navegue pelos 220 cursos verificados de 7 instituições. Use os filtros por competência, instituição, tipo de certificado e inscrições abertas. O botão abre o site oficial do curso em nova aba.',
-    exemplo: 'Exemplo: filtre por "Certificado gratuito" e "Inscrições abertas" para encontrar opções prontas para começar hoje.',
+      'Em Cursos gratuitos, pesquise por nome do curso, palavra-chave ou tecnologia em todo o catálogo, combine filtros por competência, instituição, certificado e inscrições abertas, e clique em Adicionar ao meu plano diretamente no card.',
+    exemplo: 'Exemplo: busque "Python" ou "Excel", clique em Adicionar ao meu plano e acompanhe o curso tanto no catálogo quanto em Meu plano de desenvolvimento.',
     rota: '/cursos',
     rotuloBotao: 'Explorar cursos gratuitos',
     requerLogin: true,
@@ -179,11 +179,11 @@ const PASSOS: PassoTutorial[] = [
   },
   {
     numero: 11,
-    titulo: 'Como criar e concluir metas',
+    titulo: 'Como criar, acompanhar, reabrir e excluir metas',
     icone: 'meta',
     resumo:
-      'Em Minhas metas, acompanhe seu progresso geral separado entre Metas do meu plano e Minhas metas pessoais. Crie metas próprias clicando em + Nova meta e marque cada conquista como concluída.',
-    exemplo: 'Exemplo: crie uma meta pessoal como "Revisar meu currículo até sexta-feira" e acompanhe a barra de progresso subir.',
+      'Em Minhas metas, acompanhe o progresso geral separado entre Metas do meu plano e Minhas metas pessoais. Atualize cada meta para Pendente, Em andamento ou Concluída (podendo reabrir se marcou por engano), filtre por situação e exclua metas pessoais quando não fizerem mais sentido.',
+    exemplo: 'Exemplo: crie uma meta pessoal como "Revisar meu currículo até sexta-feira", coloque Em andamento e acompanhe a barra de progresso subir ao concluir.',
     rota: '/metas',
     rotuloBotao: 'Gerenciar minhas metas',
     requerLogin: true,
