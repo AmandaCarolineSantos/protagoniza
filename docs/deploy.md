@@ -50,6 +50,7 @@ openssl rand -base64 32
 | `HTTP_PORT` | Porta loopback do frontend Nginx | `8088` |
 | `PROTAGONIZA_CURRICULO_LIMITE` / `PROTAGONIZA_CURRICULO_JANELA_SEGUNDOS` | Limite de análise de PDF por conta | `5` tentativas / `60` s |
 | `PROTAGONIZA_NGINX_UPLOAD_RATE` | Limite de upload por IP no Nginx | `30r/m` (aplicado no build da imagem) |
+| `PROTAGONIZA_NGINX_TRUSTED_PROXY` | IP `/32` exato do gateway da rede Docker confiável para `set_real_ip_from` no Nginx (ex.: `172.19.0.1/32` na VPS) | `127.0.0.1/32` (padrão local) |
 | `PROTAGONIZA_PRIVACIDADE_REGISTRO_EXCLUSOES` | Caminho do registro mínimo de exclusões no container `backend` | `/var/lib/protagoniza/exclusoes.jsonl` (volume `vps-privacy-ledger`) |
 | `PROTAGONIZA_SESSAO_COOKIE_SEGURO` / `PROTAGONIZA_SESSAO_COOKIE_SAMESITE` / `PROTAGONIZA_SESSAO_DURACAO_HORAS` / `PROTAGONIZA_SESSAO_ORIGEM` | Política do cookie `HttpOnly` de refresh token rotativo (`V16`) | `true` / `Strict` / `24` / vazio (ou `https://<subdominio>`); ver [correcao-sessao-e-questionario.md](correcao-sessao-e-questionario.md) |
 | `PROTAGONIZA_RECUPERACAO_ATIVA`, `PROTAGONIZA_RECUPERACAO_ORIGEM`, `PROTAGONIZA_RECUPERACAO_REMETENTE`, `SPRING_MAIL_*` | Recuperação de senha por SMTP STARTTLS (ativa em produção via Gmail SMTP) | `true` em produção (`false` nos testes sem Mailpit) |

@@ -1,0 +1,9 @@
+# Configuracao preparada para aplicacao autorizada na VPS HostGator (/etc/caddy/Caddyfile).
+# HSTS sem includeSubDomains e sem preload para preservar o subdominio DuckDNS e a renovacao automatica de TLS.
+protagoniza.duckdns.org {
+    header {
+        Strict-Transport-Security "max-age=31536000"
+        -Server
+    }
+    reverse_proxy 127.0.0.1:8088
+}
