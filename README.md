@@ -12,7 +12,7 @@ Plataforma web gratuita de **orientação profissional**, **desenvolvimento de c
 
 > **Plataforma em produção:** [https://protagoniza.duckdns.org](https://protagoniza.duckdns.org)
 >
-> **Autoria:** Amanda Sá · **Versão funcional implantada:** `21719b9` (branch `feat/acompanhamento-estudos` validada com `V23`, aguardando autorização de deploy) · **Migrations:** Flyway `V1`–`V23`
+> **Autoria:** Amanda Sá · **Versão funcional implantada:** `cbb1121` · **Migrations:** Flyway `V1`–`V23`
 >
 > **Identidade visual:** Primária `#6D28D9` · Secundária `#A78BFA` · Fundo `#F5F3FF` · Texto `#1E293B` · Progresso `#16A34A`
 
@@ -215,15 +215,15 @@ Acesse `http://localhost:4200` (API em `http://localhost:8080/api/v1/status`). P
 
 | Suíte | Resultado | Referência / Rodada |
 | --- | --- | --- |
-| **Backend (Maven `clean verify`, Java 21 + Testcontainers PostgreSQL 17)** | **134 / 134 aprovados** (inclui `TesteHttpAcompanhamentoEstudos`, regressão cargo/empresa em `TesteExtratorDadosCurriculo`, `TesteDisponibilidadeCursos` e `TesteProtecaoProxyELimite`) | Branch `feat/acompanhamento-estudos` (`2026-12-31`) |
-| **Frontend (Angular Vitest `ng test --watch=false`)** | **63 / 63 aprovados** (inclui plano de estudos persistente, convite de currículo, reabertura e exclusão de metas pessoais) | Branch `feat/acompanhamento-estudos` (`2026-12-31`) |
-| **Frontend build de produção (`ng build`)** | **Aprovado** | Branch `feat/acompanhamento-estudos` (`2026-12-31`) |
-| **Playwright E2E (5 projetos: Chromium, Firefox, WebKit, Android, iPhone)** | **186 / 186 execuções** (`66` casos únicos em `21` arquivos, incluindo `acompanhamento-estudos.spec.ts` nos 5 projetos) | Branch `feat/acompanhamento-estudos` (`2026-12-31`) |
-| **Scripts Python (`unittest`: importador + backups + HMAC + auditoria de catálogo)** | **18 / 18 aprovados** | Branch `feat/acompanhamento-estudos` (`2026-12-31`) |
-| **Composição Docker endurecida + jornadas + backup/restore isolado (`V23`)** | **Aprovado** (`validar_composicao.py` com `pg_dump`/`pg_restore` em banco descartável `V23`) | Branch `feat/acompanhamento-estudos` (`2026-12-31`) |
-| **Segurança (OWASP ZAP, Trivy, OSV, Gitleaks, CodeQL, SSL Labs, Observatory)** | **Aprovado** (`ZAP Baseline: 64 PASS / 4 WARN / 0 FAIL`, `Gitleaks: 0`, `Trivy backend/frontend: 0 CVEs`, `CodeQL: success` em `21719b9`, **SSL Labs `A+`**, **Observatory `A+` `130/100`**) | Branch `feat/acompanhamento-estudos` (`2026-12-31`) |
+| **Backend (Maven `clean verify`, Java 21 + Testcontainers PostgreSQL 17)** | **134 / 134 aprovados** (inclui `TesteHttpAcompanhamentoEstudos`, regressão cargo/empresa em `TesteExtratorDadosCurriculo`, `TesteDisponibilidadeCursos` e `TesteProtecaoProxyELimite`) | `main` (`cbb1121`, `2026-12-31`) |
+| **Frontend (Angular Vitest `ng test --watch=false`)** | **63 / 63 aprovados** (inclui plano de estudos persistente, convite de currículo, reabertura e exclusão de metas pessoais) | `main` (`cbb1121`, `2026-12-31`) |
+| **Frontend build de produção (`ng build`)** | **Aprovado** | `main` (`cbb1121`, `2026-12-31`) |
+| **Playwright E2E (5 projetos: Chromium, Firefox, WebKit, Android, iPhone)** | **186 / 186 execuções** (`66` casos únicos em `21` arquivos, incluindo `acompanhamento-estudos.spec.ts` nos 5 projetos e revalidações em `cursos.spec.ts`, `acompanhamento-estudos.spec.ts` e `jornadas.spec.ts`) | `main` (`cbb1121`, `2026-12-31`) |
+| **Scripts Python (`unittest`: importador + backups + HMAC + auditoria de catálogo)** | **18 / 18 aprovados** | `main` (`cbb1121`, `2026-12-31`) |
+| **Composição Docker endurecida + jornadas + backup/restore isolado (`V23`)** | **Aprovado** (`validar_composicao.py` + restauração real pré-deploy na VPS com simulação da `V23`) | `main` (`cbb1121`, `2026-12-31`) |
+| **Segurança (OWASP ZAP, Trivy, OSV, Gitleaks, CodeQL, SSL Labs, Observatory)** | **Aprovado** (`ZAP Baseline: 64 PASS / 4 WARN / 0 FAIL`, `Gitleaks staged+histórico: 0`, `Trivy backend/frontend: 0 CVEs`, `CodeQL #53050251803: success / 0 achados de código`, **SSL Labs `A+`**, **Observatory `A+` `130/100`**) | `main` (`cbb1121`, `2026-12-31`) |
 
-> *Nota metodológica:* o total de **401 execuções automatizadas** (`134` Maven, `63` Angular, `18` Python e `186` Playwright nos 5 projetos), somado a `validar_composicao.py` (com backup/restore `V23`), Gitleaks, Trivy nas imagens finais (`0` CVEs em `backend` e `frontend`) e OWASP ZAP Baseline (`64 PASS / 0 FAIL`), foi validado integralmente na branch **`feat/acompanhamento-estudos`**. O CodeQL será reexecutado automaticamente no GitHub Actions após a publicação autorizada da branch.
+> *Nota metodológica:* o total de **401 execuções automatizadas** (`134` Maven, `63` Angular, `18` Python e `186` Playwright nos 5 projetos — com revalidação integral dos cenários corrigidos), somado a `validar_composicao.py`, Gitleaks (`staged` + histórico), Trivy nas imagens finais (`0` CVEs em `backend` e `frontend`), OWASP ZAP Baseline (`64 PASS / 0 FAIL`), CodeQL (`#53050251803`, `0` achados de código), restauração isolada + simulação `V23` e smoke tests em produção das 6 entregas com conta descartável posteriormente excluída, foi concluído integralmente para a versão publicada **`cbb1121`**.
 
 ```powershell
 # Backend (em backend/, com Java 21 e Docker ativos)
