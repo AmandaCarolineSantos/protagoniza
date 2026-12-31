@@ -11,7 +11,7 @@ Não são exigidos foto, idade, gênero, estado civil, CPF ou endereço residenc
 A migration `V18__add_resume_sections_and_config.sql` adiciona quatro tabelas vinculadas a `professional_profiles(id)` com `ON DELETE CASCADE`:
 
 - `academic_educations` — formação acadêmica (`ENSINO_MEDIO`, `TECNICO`, `GRADUACAO`, `POS_GRADUACAO`, `MESTRADO`, `DOUTORADO`, `OUTRO`; situação `CONCLUIDO`, `EM_ANDAMENTO`, `INTERROMPIDO`).
-- `personal_certifications` — cursos e certificações declarados voluntariamente pela usuária (separados do catálogo de cursos do Protagoniza; cursos recomendados ou metas concluídas nunca entram automaticamente).
+- `personal_certifications` — cursos e certificações declarados voluntariamente pela usuária (separados do catálogo de cursos do Protagoniza; cursos recomendados ou metas concluídas nunca entram automaticamente). A partir da `V23`, quando a usuária marca um curso do seu plano de estudos como **Concluído**, a plataforma oferece um convite opcional (*"Parabéns! Você concluiu este curso. Deseja adicioná-lo ao seu currículo?"*) com formulário pré-preenchido (nome, instituição, carga horária conhecida e data de conclusão) para revisão manual antes de salvar em `personal_certifications` — sempre sem inventar certificado nem `credential_url` e bloqueando duplicidades.
 - `user_languages` — idiomas e proficiência declarada pela usuária (`BASICO`, `INTERMEDIARIO`, `AVANCADO`, `FLUENTE`, `NATIVO`).
 - `resume_configs` — preferências de montagem (modelo escolhido, telefone/cidade opcionais, objetivo, resumo, links, projetos, flags de visibilidade de seções e IDs selecionados). **Nenhum PDF gerado é armazenado no servidor.**
 

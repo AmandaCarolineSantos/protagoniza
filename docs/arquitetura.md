@@ -2,13 +2,13 @@
 
 ## Visão geral
 
-O Protagoniza é uma aplicação web publicada em `https://protagoniza.duckdns.org`, composta por frontend SPA em **Angular 21**, backend REST em **Java 21 + Spring Boot**, banco relacional **PostgreSQL 17** versionado com **Flyway** (`V1` a `V22`), proxy interno **Nginx** e borda HTTPS **Caddy** empacotados com **Docker Compose**.
+O Protagoniza é uma aplicação web publicada em `https://protagoniza.duckdns.org`, composta por frontend SPA em **Angular 21**, backend REST em **Java 21 + Spring Boot**, banco relacional **PostgreSQL 17** versionado com **Flyway** (`V1` a `V23`), proxy interno **Nginx** e borda HTTPS **Caddy** empacotados com **Docker Compose**.
 
 ```mermaid
 flowchart LR
     U["Navegador da Usuária"] -->|"HTTPS (TLS 1.2+ / Caddy)"| N["Nginx (Frontend Angular + Rate Limit)"]
     N -->|"/api/v1/*"| B["Backend Spring Boot (Java 21)"]
-    B -->|"JDBC / Flyway V1–V22"| DB[("PostgreSQL 17")]
+    B -->|"JDBC / Flyway V1–V23"| DB[("PostgreSQL 17")]
     B -->|"Volume isolado"| L[("exclusoes.jsonl")]
     B -->|"SMTP STARTTLS (ativo)"| M["Gmail SMTP"]
     B -->|"HTTPS REST (ativo, cota V22)"| J["API Jooble Brasil"]
@@ -42,9 +42,9 @@ O código sob `br.com.protagoniza` é organizado por funcionalidade, com injeç�
 | `curriculo` | Validação e análise local de PDF (`.pdf`, assinatura `%PDF-`, ≤ 2 MiB, ≤ 10 páginas), extração estruturada, importação de experiências, geração A4 em PDF (*Meu currículo*) e limitação de envios (`429`) |
 | `catalogo` | Consulta paginada das 8 áreas, 80 profissões e 200 competências (com 630 sinônimos aprovados) |
 | `orientacao` | Questionário de 24 perguntas × 4 alternativas, persistência de progresso/respostas (`V15`), soma de pesos (`0..3`) e normalização `0..100` (`NormalizacaoAfinidade`) |
-| `plano` | Identificação de competências faltantes, recomendação apenas de cursos gratuitos com inscrições abertas (`America/Sao_Paulo`), sinalização de competências com ofertas encerradas (`skillsWithExpiredOffers`), estimativa de tempo sem duplicação e geração idempotente de metas preservadas |
-| `curso` | Catálogo paginado de 220 cursos gratuitos (7 instituições) com filtro por competência, instituição, certificado e disponibilidade automática (`enrollment_deadline` em `America/Sao_Paulo`), contagem dinâmica real (`total`) e lista dinâmica de instituições com ofertas abertas |
-| `meta` | CRUD de metas pessoais, separação entre metas do plano e pessoais, conclusão e cálculo global de progresso por usuária |
+| `plano` | Identificação de competências faltantes, persistência do plano de estudos (`V23`: `user_study_courses` com status `NAO_INICIADO`/`EM_ANDAMENTO`/`CONCLUIDO`, carga horária concluída/restante e estimativa de semanas), recomendação apenas de cursos gratuitos com inscrições abertas (`America/Sao_Paulo`), sinalização de ofertas encerradas (`skillsWithExpiredOffers`), integração opcional com `Meu currículo` mediante revisão e geração idempotente de metas preservadas |
+| `curso` | Catálogo paginado de 220 cursos gratuitos (7 instituições) com busca textual case/accent-insensitive (`query`), filtro por competência (pesquisável), instituição, certificado e disponibilidade automática (`enrollment_deadline` em `America/Sao_Paulo`), contagem dinâmica real (`total`) e inclusão direta no plano de estudos |
+| `meta` | CRUD de metas pessoais (com exclusão confirmada e aviso não bloqueante de duplicidade), separação entre metas do plano e pessoais, status `PENDENTE`/`EM_ANDAMENTO`/`CONCLUIDA` (`V23`), reabertura de metas concluídas e cálculo global de progresso por usuária |
 | `oportunidade` | Integração REST ativa em produção com Jooble Brasil, timeouts configuráveis, bloqueio de busca simultânea (`429`) e cota diária persistente em PostgreSQL (`V22`) |
 | `situacao` | Endpoint público de status (`GET /api/v1/status`) |
 
@@ -85,4 +85,4 @@ sequenceDiagram
 
 - **Monólito modular organizado por funcionalidade:** reduz complexidade operacional para VPS enxuta (1 vCPU / ~1,2 GB alocados nos limites do Compose) mantendo fronteiras claras.
 - **PostgreSQL para revogação de JWT, limite de uploads e cota diária da Jooble (`V22`):** evita operar Redis adicional sem comprometer persistência após reinícios ou reboots da VPS.
-- **Flyway versionado (`V1`–`V22`):** garante evolução rastreável de esquema, catálogo (200 competências, 630 sinônimos, 220 cursos), persistência do questionário (`V15`), sessões de refresh (`V16`), currículo estruturado (`V18`) e cota diária da Jooble (`V22`) em ambientes limpos e testes com Testcontainers. Detalhes em [correcao-sessao-e-questionario.md](correcao-sessao-e-questionario.md) e [modelo-dados.md](modelo-dados.md).
+- **Flyway versionado (`V1`–`V23`):** garante evolução rastreável de esquema, catálogo (200 competências, 630 sinônimos, 220 cursos), persistência do questionário (`V15`), sessões de refresh (`V16`), currículo estruturado (`V18`), cota diária da Jooble (`V22`) e acompanhamento de estudos + status de metas (`V23`) em ambientes limpos e testes com Testcontainers. Detalhes em [correcao-sessao-e-questionario.md](correcao-sessao-e-questionario.md) e [modelo-dados.md](modelo-dados.md).

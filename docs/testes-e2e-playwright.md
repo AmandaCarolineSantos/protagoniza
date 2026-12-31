@@ -4,7 +4,7 @@ Este documento descreve a arquitetura, execução e convenções da suíte de te
 
 ## 1. Visão geral e objetivo
 
-A suíte E2E valida a aplicação real em contêineres Docker isolados — Angular servido por Nginx, backend Java 21 + Spring Boot, PostgreSQL 17 com migrations Flyway `V1` a `V22` e Mailpit para captura de e-mails de recuperação de senha — simulando a utilização por diferentes perfis de usuárias sem tocar no ambiente local de desenvolvimento nem na VPS de produção (`https://protagoniza.duckdns.org`).
+A suíte E2E valida a aplicação real em contêineres Docker isolados — Angular servido por Nginx, backend Java 21 + Spring Boot, PostgreSQL 17 com migrations Flyway `V1` a `V23` e Mailpit para captura de e-mails de recuperação de senha — simulando a utilização por diferentes perfis de usuárias sem tocar no ambiente local de desenvolvimento nem na VPS de produção (`https://protagoniza.duckdns.org`).
 
 ## 2. Estrutura de arquivos
 
@@ -42,6 +42,7 @@ frontend/
       responsividade.spec.ts
       resiliencia.spec.ts
       tutorial-e-temas.spec.ts
+      acompanhamento-estudos.spec.ts
 ```
 
 ## 3. Ambiente isolado de testes (`ambiente_e2e.py`)
@@ -69,11 +70,11 @@ Configurados em `frontend/playwright.config.ts`:
 
 | Projeto Playwright | Motor / Emulação | Escopo |
 | --- | --- | --- |
-| `chromium-desktop` | Chromium (`1280×800`) | Suíte completa (todos os 20 arquivos, 64 casos únicos) |
-| `firefox-desktop` | Firefox (`1280×800`) | Fluxos críticos (navegação, auth, sessão, orientação, metas, jornadas, responsividade, tutorial e temas — 33 casos) |
-| `webkit-desktop` | WebKit (`1280×800`) | Fluxos críticos (navegação, auth, sessão, orientação, metas, jornadas, responsividade, tutorial e temas — 33 casos) |
-| `android-emulado` | Chromium emulado `360×800`, `hasTouch: true` | Fluxos críticos mobile (navegação, orientação, metas, cursos, responsividade, tutorial e temas — 23 casos) |
-| `iphone-emulado` | WebKit emulado `390×844`, `hasTouch: true` | Fluxos críticos mobile (navegação, orientação, metas, cursos, responsividade, tutorial e temas — 23 casos) |
+| `chromium-desktop` | Chromium (`1280×800`) | Suíte completa (todos os 21 arquivos, 66 casos únicos) |
+| `firefox-desktop` | Firefox (`1280×800`) | Fluxos críticos (navegação, auth, sessão, orientação, metas, jornadas, responsividade, tutorial/temas e acompanhamento de estudos — 35 casos) |
+| `webkit-desktop` | WebKit (`1280×800`) | Fluxos críticos (navegação, auth, sessão, orientação, metas, jornadas, responsividade, tutorial/temas e acompanhamento de estudos — 35 casos) |
+| `android-emulado` | Chromium emulado `360×800`, `hasTouch: true` | Fluxos críticos mobile (navegação, orientação, metas, cursos, responsividade, tutorial/temas e acompanhamento de estudos — 25 casos) |
+| `iphone-emulado` | WebKit emulado `390×844`, `hasTouch: true` | Fluxos críticos mobile (navegação, orientação, metas, cursos, responsividade, tutorial/temas e acompanhamento de estudos — 25 casos) |
 
 > **Transparência metodológica:** `webkit-desktop` e `iphone-emulado` utilizam o motor WebKit do Playwright em Windows e emulação de viewport/toque — não substituem testes em Safari real no macOS/iOS nem em aparelhos físicos.
 

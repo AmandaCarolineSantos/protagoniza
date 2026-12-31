@@ -5,14 +5,14 @@
 [![Spring Boot](https://img.shields.io/badge/Spring%20Boot-4.2-6D28D9)](https://spring.io/projects/spring-boot)
 [![Angular 21](https://img.shields.io/badge/Angular-21-6D28D9)](https://angular.dev/)
 [![PostgreSQL 17](https://img.shields.io/badge/PostgreSQL-17-1E293B)](https://www.postgresql.org/)
-[![Flyway V1–V22](https://img.shields.io/badge/Flyway-V1%E2%80%93V22-1E293B)](https://documentation.red-gate.com/fd)
-[![Playwright E2E](https://img.shields.io/badge/Playwright%20E2E-176%2F176-16A34A)](docs/testes-e2e-playwright.md)
+[![Flyway V1–V23](https://img.shields.io/badge/Flyway-V1%E2%80%93V23-1E293B)](https://documentation.red-gate.com/fd)
+[![Playwright E2E](https://img.shields.io/badge/Playwright%20E2E-186%2F186-16A34A)](docs/testes-e2e-playwright.md)
 
 Plataforma web gratuita de **orientação profissional**, **desenvolvimento de competências**, **construção de currículo** e **acompanhamento de metas** voltada para mulheres — desenvolvida no contexto do desafio **Sisters Build — Tech for Women**.
 
 > **Plataforma em produção:** [https://protagoniza.duckdns.org](https://protagoniza.duckdns.org)
 >
-> **Autoria:** Amanda Sá · **Versão funcional implantada:** `21719b9` · **Migrations:** Flyway `V1`–`V22`
+> **Autoria:** Amanda Sá · **Versão funcional implantada:** `21719b9` (branch `feat/acompanhamento-estudos` validada com `V23`, aguardando autorização de deploy) · **Migrations:** Flyway `V1`–`V23`
 >
 > **Identidade visual:** Primária `#6D28D9` · Secundária `#A78BFA` · Fundo `#F5F3FF` · Texto `#1E293B` · Progresso `#16A34A`
 
@@ -39,9 +39,9 @@ Detalhes das regras de cálculo e fluxos estão em [docs/jornadas.md](docs/jorna
 - **Orientação profissional (24 perguntas × 4 alternativas):** salva automaticamente cada resposta e a etapa atual no PostgreSQL (`V15`), retoma o preenchimento entre acessos, calcula afinidade normalizada (`0` a `100`) nas 8 áreas com desempate determinístico (sem caráter de diagnóstico psicológico), permite revisar respostas com aviso de recálculo e reiniciar com confirmação explícita.
 - **Análise inteligente de currículo PDF e importação de experiências:** extrai texto localmente via Apache PDFBox (até 2 MiB e 10 páginas), reconhece as **200 competências** e os **630 sinônimos aprovados** (`V17` + `V19` + `V20` + `V21`) filtrando menções negativas/futuras, estrutura experiências, formação, certificações e idiomas para revisão manual e importa experiências sem duplicidades, descartando o PDF original ao término da análise.
 - **Meu currículo (criação e exportação em PDF):** reúne dados confirmados do perfil, experiências, formação acadêmica, certificações pessoais e idiomas (`V18`), oferece assistente determinístico de escrita (modelos editáveis para primeiro emprego, retorno ao mercado e transição), pré-visualização ao vivo e exportação A4 com texto selecionável em **3 modelos** (*Profissional / ATS*, *Moderno* e *Primeiro emprego*), sem armazenar PDFs no servidor.
-- **Plano de desenvolvimento personalizado (80 profissões):** compara as 5 competências exigidas pela profissão desejada com as competências confirmadas pela usuária, recomenda **somente cursos gratuitos com inscrições abertas** no fuso `America/Sao_Paulo`, sinaliza quando uma oferta anterior encerrou (exibindo alternativas abertas quando existirem e preservando metas e progresso), estima o tempo de estudo sem duplicar cursos e gera metas de forma idempotente — inclusive para competências sem cursos disponíveis.
-- **Catálogo de cursos gratuitos (220 cursos cadastrados / 7 instituições):** exibe por padrão **somente ofertas com inscrições abertas** (`enrollment_deadline IS NULL` ou `>= hoje` em `America/Sao_Paulo`, mantendo a oferta ativa durante todo o último dia informado), apresenta **contagem dinâmica real** das ofertas disponíveis e das instituições com vagas abertas, preserva filtros combináveis por competência, instituição, certificado (`GRATUITO`, `PAGO`, `NAO_OFERECE`, `NAO_INFORMADO`) e opção para consultar ofertas encerradas. Contempla ainda rotina periódica somente leitura (`scripts/operacao/auditar_catalogo_cursos.py`) para auditar prazos, datas de verificação e cobertura sem alterar dados automaticamente.
-- **Metas e visão geral:** separação clara entre **Metas do meu plano** e **Minhas metas pessoais**, barra de progresso consolidada sobre todas as páginas, edição, filtros globais e isolamento completo por conta.
+- **Plano de desenvolvimento e acompanhamento de estudos (`V23`):** compara as 5 competências exigidas pela profissão desejada com as competências confirmadas pela usuária, permite selecionar e **salvar cursos no plano de estudos** (`user_study_courses`), acompanhar status (**Não iniciado**, **Em andamento**, **Concluído**) com persistência entre sessões, visualizar carga horária total/concluída/restante e semanas estimadas (sem duplicar cursos e sem presumir horas estudadas), preservar cursos já selecionados mesmo após o encerramento de inscrições, convidar à inclusão no **Meu currículo** mediante revisão ao concluir um curso e gerar metas de forma idempotente — inclusive para competências sem cursos disponíveis.
+- **Catálogo de cursos gratuitos (220 cursos cadastrados / 7 instituições):** busca textual case/accent-insensitive por nome, palavra-chave ou tecnologia em todo o catálogo, seleção de competência pesquisável, exibição padrão apenas de ofertas com inscrições abertas em `America/Sao_Paulo`, contagem dinâmica real, inclusão direta no plano (**Adicionar ao meu plano** / **Adicionado ao meu plano** com status) e rotina periódica somente leitura (`scripts/operacao/auditar_catalogo_cursos.py`).
+- **Metas e visão geral:** separação clara entre **Metas do meu plano** e **Minhas metas pessoais**, status **Pendente / Em andamento / Concluída** (`V23`) com reabertura de metas concluídas, filtros por situação, exclusão confirmada de metas pessoais, aviso não bloqueante de duplicidade e painel **Acompanhamento de estudos** integrado na Visão geral (mantendo distintos progresso de cursos, metas e competências).
 - **Oportunidades profissionais (API Jooble ativa em produção):** links públicos HTTPS para Indeed, LinkedIn e Jooble sempre disponíveis, somados à integração REST real com a **Jooble Brasil** controlada por cota diária persistente em PostgreSQL (`V22`: `100` consultas globais/dia e `10`/conta/dia).
 - **Tutorial `/como-usar`, orientação inicial e personalização de tema:** guia público passo a passo (3 jornadas e 14 recursos com capturas reais e exemplos práticos), painel opcional de boas-vindas no primeiro acesso autenticado (dispensável e reabrível) e seletor de tema **Claro / Escuro / Automático** persistido no `localStorage` e aplicado antes da primeira renderização (sem flash de cores incorretas), preservando o roxo como cor principal e o formato claro dos PDFs exportados.
 
@@ -63,7 +63,7 @@ Detalhes das regras de cálculo e fluxos estão em [docs/jornadas.md](docs/jorna
 | Instituições de ensino | 7 |
 | Vínculos curso–competência | 593 (**182** competências com curso — 91,0%; **18** sem curso — 9,0%) |
 | Modelos de currículo exportáveis | 3 (*Profissional / ATS*, *Moderno*, *Primeiro emprego*) |
-| Migrations Flyway | 22 (`V1`–`V22`) |
+| Migrations Flyway | 23 (`V1`–`V23`) |
 
 > **Cursos cadastrados × ofertas com inscrições vigentes:** dos **220 cursos gratuitos cadastrados**, **172** são ofertas contínuas (`enrollment_deadline IS NULL`), **28** pertencem à turma **IFRS 2026B** (inscrições até **31/12/2026**) e **20** ao **Santander Open Academy** (inscrições até **31/03/2027** ou **30/06/2027**). Após `31/12/2026`, permanecem **192 ofertas abertas** cobrindo **167/200 competências (83,5%)**, incluindo **100% das 40 competências essenciais de TI** e **100% das 35 tecnologias de TI independentes**. Detalhes em [docs/disponibilidade-ofertas-cursos.md](docs/disponibilidade-ofertas-cursos.md).
 
@@ -215,15 +215,15 @@ Acesse `http://localhost:4200` (API em `http://localhost:8080/api/v1/status`). P
 
 | Suíte | Resultado | Referência / Rodada |
 | --- | --- | --- |
-| **Backend (Maven `clean verify`, Java 21 + Testcontainers PostgreSQL 17)** | **128 / 128 aprovados** (inclui `TesteDisponibilidadeCursos` e `TesteProtecaoProxyELimite`) | `main` (`21719b9`, `2026-12-31`) |
-| **Frontend (Angular Vitest `ng test --watch=false`)** | **61 / 61 aprovados** (inclui `tema.spec.ts`, tutorial, orientação inicial, contagem dinâmica e ofertas encerradas no plano) | `main` (`21719b9`, `2026-12-31`) |
-| **Frontend build de produção (`ng build`)** | **Aprovado** | `main` (`21719b9`, `2026-12-31`) |
-| **Playwright E2E (5 projetos: Chromium, Firefox, WebKit, Android, iPhone)** | **176 / 176 execuções** (`64` casos únicos em `20` arquivos, validado com CSP e containers endurecidos) | `main` (`21719b9`, `2026-12-31`) |
-| **Scripts Python (`unittest`: importador + backups + HMAC + auditoria de catálogo)** | **18 / 18 aprovados** | `main` (`21719b9`, `2026-12-31`) |
-| **Composição Docker endurecida + jornadas + backup/restore isolado** | **Aprovado** (inclusive restauração pré-deploy real em PostgreSQL 17 descartável na VPS) | `main` (`21719b9`, `2026-12-31`) |
-| **Segurança (OWASP ZAP, Trivy, OSV, Gitleaks, CodeQL, SSL Labs, Observatory)** | **Aprovado** (`ZAP Baseline: 64 PASS / 0 FAIL`, `ZAP Active: 140 PASS / 0 FAIL`, `Gitleaks: 0`, `OSV Java: 0`, `npm runtime: 0`, `Trivy backend/frontend: 0 CVEs`, `CodeQL: success`, **SSL Labs `A+`**, **Observatory `A+` `130/100`**) | `main` (`21719b9`, `2026-12-31`) |
+| **Backend (Maven `clean verify`, Java 21 + Testcontainers PostgreSQL 17)** | **134 / 134 aprovados** (inclui `TesteHttpAcompanhamentoEstudos`, regressão cargo/empresa em `TesteExtratorDadosCurriculo`, `TesteDisponibilidadeCursos` e `TesteProtecaoProxyELimite`) | Branch `feat/acompanhamento-estudos` (`2026-12-31`) |
+| **Frontend (Angular Vitest `ng test --watch=false`)** | **63 / 63 aprovados** (inclui plano de estudos persistente, convite de currículo, reabertura e exclusão de metas pessoais) | Branch `feat/acompanhamento-estudos` (`2026-12-31`) |
+| **Frontend build de produção (`ng build`)** | **Aprovado** | Branch `feat/acompanhamento-estudos` (`2026-12-31`) |
+| **Playwright E2E (5 projetos: Chromium, Firefox, WebKit, Android, iPhone)** | **186 / 186 execuções** (`66` casos únicos em `21` arquivos, incluindo `acompanhamento-estudos.spec.ts` nos 5 projetos) | Branch `feat/acompanhamento-estudos` (`2026-12-31`) |
+| **Scripts Python (`unittest`: importador + backups + HMAC + auditoria de catálogo)** | **18 / 18 aprovados** | Branch `feat/acompanhamento-estudos` (`2026-12-31`) |
+| **Composição Docker endurecida + jornadas + backup/restore isolado (`V23`)** | **Aprovado** (`validar_composicao.py` com `pg_dump`/`pg_restore` em banco descartável `V23`) | Branch `feat/acompanhamento-estudos` (`2026-12-31`) |
+| **Segurança (OWASP ZAP, Trivy, OSV, Gitleaks, CodeQL, SSL Labs, Observatory)** | **Aprovado** (`ZAP Baseline: 64 PASS / 4 WARN / 0 FAIL`, `Gitleaks: 0`, `Trivy backend/frontend: 0 CVEs`, `CodeQL: success` em `21719b9`, **SSL Labs `A+`**, **Observatory `A+` `130/100`**) | Branch `feat/acompanhamento-estudos` (`2026-12-31`) |
 
-> *Nota metodológica:* o total de **383 execuções automatizadas** (`128` Maven, `61` Angular, `18` Python e `176/176` Playwright nos 5 projetos), somado a `validar_composicao.py`, às varreduras de segurança, ao CodeQL no GitHub Actions e à validação de backup criptografado + restauração isolada em PostgreSQL 17 descartável, foi concluído integralmente para a versão em produção **`21719b9`**.
+> *Nota metodológica:* o total de **401 execuções automatizadas** (`134` Maven, `63` Angular, `18` Python e `186` Playwright nos 5 projetos), somado a `validar_composicao.py` (com backup/restore `V23`), Gitleaks, Trivy nas imagens finais (`0` CVEs em `backend` e `frontend`) e OWASP ZAP Baseline (`64 PASS / 0 FAIL`), foi validado integralmente na branch **`feat/acompanhamento-estudos`**. O CodeQL será reexecutado automaticamente no GitHub Actions após a publicação autorizada da branch.
 
 ```powershell
 # Backend (em backend/, com Java 21 e Docker ativos)

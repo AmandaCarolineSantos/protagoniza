@@ -1,6 +1,6 @@
 # Matriz de Cobertura E2E — Protagoniza
 
-Mapeamento entre os 20 arquivos de teste em `frontend/e2e/tests/`, as funcionalidades auditadas, os cenários reais vs. simulados (`page.route`) e os projetos Playwright em que cada arquivo é executado (`64` casos únicos / `176` execuções nos 5 projetos).
+Mapeamento entre os 21 arquivos de teste em `frontend/e2e/tests/`, as funcionalidades auditadas, os cenários reais vs. simulados (`page.route`) e os projetos Playwright em que cada arquivo é executado (`66` casos únicos / `186` execuções nos 5 projetos).
 
 ## 1. Resumo por arquivo de teste
 
@@ -26,7 +26,8 @@ Mapeamento entre os 20 arquivos de teste em `frontend/e2e/tests/`, as funcionali
 | `responsividade.spec.ts` | 6 | `chromium-desktop`, `firefox-desktop`, `webkit-desktop` | 100% real | 5 viewports (`1920×1080`, `1280×800`, `768×1024`, `390×844`, `360×800`) em 9 telas sem rolagem horizontal + foco por teclado (`Tab`) e labels |
 | `resiliencia.spec.ts` | 3 | `chromium-desktop` | `[MOCK]` rede/503/401 | 503 no refresh sem derrubar para `/entrar`, POST não idempotente não duplicado após 401, queda e recuperação de conexão |
 | `tutorial-e-temas.spec.ts` | 2 | Todos os 5 | 100% real | Alternância claro/escuro/automático por mouse e teclado, persistência após F5/logout/login, orientação inicial (conhecer/dispensar/reabrir), `/como-usar` (3 jornadas, 14 passos, imagens, atalhos) e responsividade em ambos os temas |
-| **Total** | **64** | **176 execuções nos 5 projetos** | **55 reais / 9 com interceptação controlada** | **100% das áreas funcionais (`V1`–`V22`), `BUG-E2E-001`, currículo inteligente, metas refinadas, política de senhas `12`–`128`, tutorial e temas** |
+| `acompanhamento-estudos.spec.ts` | 2 | Todos os 5 | 100% real | Busca no catálogo (`/cursos`), adicionar ao plano, salvar plano (`/plano`) + F5, alterar status (`Em andamento` / `Concluído`), convite e inclusão no currículo + exportação PDF, resumo na Visão geral, reabertura/exclusão de metas pessoais e edição/exclusão de experiências profissionais, sem violações de CSP |
+| **Total** | **66** | **186 execuções nos 5 projetos** | **57 reais / 9 com interceptação controlada** | **100% das áreas funcionais (`V1`–`V23`), acompanhamento de estudos, busca no catálogo, currículo, metas evoluídas e experiências** |
 
 ## 2. Cenários explicitamente simulados (`page.route`)
 
