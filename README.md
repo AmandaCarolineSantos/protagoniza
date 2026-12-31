@@ -12,7 +12,7 @@ Plataforma web gratuita de **orientação profissional**, **desenvolvimento de c
 
 > **Plataforma em produção:** [https://protagoniza.duckdns.org](https://protagoniza.duckdns.org)
 >
-> **Autoria:** Amanda Sá · **Versão funcional implantada:** `8d994b2` · **Migrations:** Flyway `V1`–`V22`
+> **Autoria:** Amanda Sá · **Versão funcional implantada:** `21719b9` · **Migrations:** Flyway `V1`–`V22`
 >
 > **Identidade visual:** Primária `#6D28D9` · Secundária `#A78BFA` · Fundo `#F5F3FF` · Texto `#1E293B` · Progresso `#16A34A`
 
@@ -114,7 +114,7 @@ flowchart LR
 
 ### Stack tecnológica
 
-- **Frontend:** Angular 21 (standalone components, signals, lazy routes), TypeScript, Vitest, Playwright Test, Nginx não privilegiado (`1.30-alpine`).
+- **Frontend:** Angular 21 (standalone components, signals, lazy routes), TypeScript, Vitest, Playwright Test, Nginx não privilegiado (`nginx-unprivileged:alpine`).
 - **Backend:** Java 21, Spring Boot 4.2, Spring MVC, Spring Security (JWT + `PBKDF2-HMAC-SHA256`), Spring Data JPA + `JdbcClient`, Apache PDFBox, Flyway (`V1`–`V22`).
 - **Banco e infraestrutura:** PostgreSQL 17, Docker e Docker Compose, Caddy (HTTPS automático via Let's Encrypt + DuckDNS), UFW, Testcontainers, `rclone` + OpenSSL, scripts Python 3 (stdlib).
 
@@ -153,8 +153,8 @@ protagoniza/
 - **Armazenamento seguro de senhas:** hash `PBKDF2-HMAC-SHA256` (nunca texto puro).
 - **Sessões seguras:** access token JWT de 15 minutos mantido apenas em memória + refresh token rotativo em cookie `HttpOnly`/`SameSite=Strict`/`Secure`, duração máxima de **24 horas**, detecção de reuso com revogação da família (`auth_sessions`, `V16`), cabeçalho CSRF `X-Protagoniza-Sessao: 1` e revogação persistente no logout (`revoked_access_tokens`).
 - **Recuperação de senha por e-mail:** validada em produção via SMTP STARTTLS, com token de uso único (30 min, armazenado apenas como hash SHA-256) e invalidação imediata das sessões anteriores via `password_version`.
-- **Proteção contra abuso, proxies e cabeçalhos HTTP:** `limit_req` no Nginx por IP real confiável (`set_real_ip_from` restrito ao gateway `/32` do Caddy), `X-Real-IP` / último IP em `ControladorConta.chaveCliente` com memória estritamente limitada (`2.048` entradas), limite de 5 envios de currículo/60 s por conta (`429`), bloqueio de buscas simultâneas na Jooble (`429`), `/actuator` bloqueado (`404`), cabeçalhos `Content-Security-Policy` (`script-src 'self'`, `frame-ancestors 'none'`), `Permissions-Policy`, `COOP`, `CORP`, `X-Frame-Options: DENY`, `nosniff`, HSTS preparado no Caddy (`infra/caddy/Caddyfile`) e containers endurecidos (`read_only: true`, `cap_drop: [ALL]`, `no-new-privileges:true`, usuários não-root explícitos).
-- **Análise contínua e comunicação responsável:** workflows preparados em `.github/workflows/codeql.yml` e `.github/dependabot.yml`; política de relato responsável em [SECURITY.md](SECURITY.md) e resumo de auditoria em [docs/auditoria-seguranca.md](docs/auditoria-seguranca.md).
+- **Proteção contra abuso, proxies e cabeçalhos HTTP:** `limit_req` no Nginx por IP real confiável (`set_real_ip_from` restrito ao gateway `/32` do Caddy), `X-Real-IP` / último IP em `ControladorConta.chaveCliente` com memória estritamente limitada (`2.048` entradas), limite de 5 envios de currículo/60 s por conta (`429`), bloqueio de buscas simultâneas na Jooble (`429`), `/actuator` bloqueado (`404`), cabeçalhos `Content-Security-Policy` (`script-src 'self'`, `frame-ancestors 'none'`), `Permissions-Policy`, `COOP`, `CORP`, `X-Frame-Options: DENY`, `nosniff`, HSTS ativo no Caddy (`Strict-Transport-Security: max-age=31536000`) e containers endurecidos (`read_only: true`, `cap_drop: [ALL]`, `no-new-privileges:true`, usuários não-root explícitos).
+- **Análise contínua e comunicação responsável:** workflows ativos em `.github/workflows/codeql.yml` (**CodeQL Java e JavaScript/TypeScript aprovados**) e `.github/dependabot.yml`; política de relato responsável em [SECURITY.md](SECURITY.md) e resumo de auditoria em [docs/auditoria-seguranca.md](docs/auditoria-seguranca.md). **Produção reavaliada em `2026-12-31`:** **SSL Labs `A+`** e **Mozilla HTTP Observatory `A+` (`130/100`, `12/12` testes aprovados)**.
 - **Currículos PDF:** processados localmente em memória/temporário (até 2 MiB e 10 páginas), descartados ao término sem registro em logs; PDFs exportados em *Meu currículo* também são gerados sob demanda em memória.
 - **Exclusão de conta e aviso definitivo:** exclusão transacional em cascata na base ativa com registro técnico em `exclusoes.jsonl` (volume `vps-privacy-ledger`) para reaplicação em eventuais restaurações; rota pública [`/privacidade`](https://protagoniza.duckdns.org/privacidade) com identificação pública (**Amanda Sá**) e canal oficial `protagoniza.carreiras@gmail.com`.
 
@@ -215,15 +215,15 @@ Acesse `http://localhost:4200` (API em `http://localhost:8080/api/v1/status`). P
 
 | Suíte | Resultado | Referência / Rodada |
 | --- | --- | --- |
-| **Backend (Maven `clean verify`, Java 21 + Testcontainers PostgreSQL 17)** | **128 / 128 aprovados** (inclui `TesteDisponibilidadeCursos` e `TesteProtecaoProxyELimite`) | Branch `feat/security-hardening` (`2026-12-31`) |
-| **Frontend (Angular Vitest `ng test --watch=false`)** | **61 / 61 aprovados** (inclui `tema.spec.ts`, tutorial, orientação inicial, contagem dinâmica e ofertas encerradas no plano) | Branch `feat/security-hardening` (`2026-12-31`) |
-| **Frontend build de produção (`ng build`)** | **Aprovado** | Branch `feat/security-hardening` (`2026-12-31`) |
-| **Playwright E2E (5 projetos: Chromium, Firefox, WebKit, Android, iPhone)** | **176 / 176 execuções** (`64` casos únicos em `20` arquivos, validado com CSP e containers endurecidos) | Branch `feat/security-hardening` (`2026-12-31`) |
-| **Scripts Python (`unittest`: importador + backups + HMAC + auditoria de catálogo)** | **18 / 18 aprovados** | Branch `feat/security-hardening` (`2026-12-31`) |
-| **Composição Docker endurecida + jornadas + backup/restore isolado** | **Aprovado** | Branch `feat/security-hardening` (`2026-12-31`) |
-| **Segurança (OWASP ZAP Baseline + Active Scan, Trivy, OSV, Gitleaks)** | **Aprovado localmente** (`ZAP Baseline: 64 PASS / 0 FAIL`, `ZAP Active: 140 PASS / 0 FAIL`, `Gitleaks: 0`, `OSV Java: 0`, `npm runtime: 0`) | Branch `feat/security-hardening` (`2026-12-31`) |
+| **Backend (Maven `clean verify`, Java 21 + Testcontainers PostgreSQL 17)** | **128 / 128 aprovados** (inclui `TesteDisponibilidadeCursos` e `TesteProtecaoProxyELimite`) | `main` (`21719b9`, `2026-12-31`) |
+| **Frontend (Angular Vitest `ng test --watch=false`)** | **61 / 61 aprovados** (inclui `tema.spec.ts`, tutorial, orientação inicial, contagem dinâmica e ofertas encerradas no plano) | `main` (`21719b9`, `2026-12-31`) |
+| **Frontend build de produção (`ng build`)** | **Aprovado** | `main` (`21719b9`, `2026-12-31`) |
+| **Playwright E2E (5 projetos: Chromium, Firefox, WebKit, Android, iPhone)** | **176 / 176 execuções** (`64` casos únicos em `20` arquivos, validado com CSP e containers endurecidos) | `main` (`21719b9`, `2026-12-31`) |
+| **Scripts Python (`unittest`: importador + backups + HMAC + auditoria de catálogo)** | **18 / 18 aprovados** | `main` (`21719b9`, `2026-12-31`) |
+| **Composição Docker endurecida + jornadas + backup/restore isolado** | **Aprovado** (inclusive restauração pré-deploy real em PostgreSQL 17 descartável na VPS) | `main` (`21719b9`, `2026-12-31`) |
+| **Segurança (OWASP ZAP, Trivy, OSV, Gitleaks, CodeQL, SSL Labs, Observatory)** | **Aprovado** (`ZAP Baseline: 64 PASS / 0 FAIL`, `ZAP Active: 140 PASS / 0 FAIL`, `Gitleaks: 0`, `OSV Java: 0`, `npm runtime: 0`, `Trivy backend/frontend: 0 CVEs`, `CodeQL: success`, **SSL Labs `A+`**, **Observatory `A+` `130/100`**) | `main` (`21719b9`, `2026-12-31`) |
 
-> *Nota metodológica:* todas as suítes acima (`124` Maven, `61` Angular, `18` Python, `validar_composicao.py` e `176/176` Playwright nos 5 projetos) foram executadas integralmente na branch `feat/tutorial-e-temas` após os ajustes de tutorial, temas e disponibilidade do catálogo. O ensaio completo de restauração isolada a partir do Google Drive foi validado em produção na entrega `V22` (`6a2262b`).
+> *Nota metodológica:* o total de **383 execuções automatizadas** (`128` Maven, `61` Angular, `18` Python e `176/176` Playwright nos 5 projetos), somado a `validar_composicao.py`, às varreduras de segurança, ao CodeQL no GitHub Actions e à validação de backup criptografado + restauração isolada em PostgreSQL 17 descartável, foi concluído integralmente para a versão em produção **`21719b9`**.
 
 ```powershell
 # Backend (em backend/, com Java 21 e Docker ativos)
