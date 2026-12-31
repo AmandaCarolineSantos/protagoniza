@@ -1,11 +1,13 @@
-import { Component, input } from '@angular/core';
+import { Component, input, output } from '@angular/core';
 import { Icone } from '../compartilhado/icone';
 import { EstadoInscricaoCurso } from './estado-inscricao-curso';
 import {
   Curso,
+  StatusCursoEstudo,
   formatarCargaHoraria,
   formatarDataCivil,
   rotuloCertificado,
+  rotuloStatusCursoEstudo,
 } from './learning-api';
 
 @Component({
@@ -47,9 +49,25 @@ import {
       color: var(--suave);
       margin: 0;
     }
-    .cartao-curso .link-acao {
+    .cartao-curso .rodape-cartao-curso {
       margin-top: auto;
-      padding-top: 0.45rem;
+      padding-top: 0.55rem;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 0.55rem;
+    }
+    .botao-plano-curso {
+      min-height: 2.3rem;
+      padding: 0.35rem 0.85rem;
+      font-size: 0.88rem;
+    }
+    .status-plano-catalogo {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 0.35rem;
+      align-items: center;
     }
   `,
   template: `
@@ -89,16 +107,49 @@ import {
           Verificado em <time [attr.datetime]="dataVerificacao">{{ formatarDataCivil(dataVerificacao) }}</time>
         </p>
       }
-      <a class="link-acao" [href]="curso().accessUrl" target="_blank" rel="noopener noreferrer"
-        >{{ curso().enrollmentOpen === false ? 'Consultar oferta' : 'Acessar curso' }}
-        <app-icone nome="externa"
-      /></a>
+      @if (noPlano()) {
+        <div class="status-plano-catalogo">
+          <span class="rotulo sucesso">Adicionado ao meu plano</span>
+          @if (statusPlano(); as st) {
+            <span
+              class="rotulo"
+              [class.sucesso]="st === 'CONCLUIDO'"
+              [class.alerta]="st === 'EM_ANDAMENTO'"
+              [class.neutro]="st === 'NAO_INICIADO'"
+            >
+              {{ rotuloStatusCursoEstudo(st) }}
+            </span>
+          }
+        </div>
+      }
+      <div class="rodape-cartao-curso">
+        <a class="link-acao" [href]="curso().accessUrl" target="_blank" rel="noopener noreferrer"
+          >{{ curso().enrollmentOpen === false ? 'Consultar oferta' : 'Acessar curso' }}
+          <app-icone nome="externa"
+        /></a>
+        @if (mostrarAcaoPlano() && !noPlano() && curso().enrollmentOpen !== false) {
+          <button
+            type="button"
+            class="secundario botao-plano-curso"
+            [disabled]="salvandoPlano()"
+            (click)="adicionarAoPlano.emit(curso())"
+          >
+            {{ salvandoPlano() ? 'Adicionando…' : 'Adicionar ao meu plano' }}
+          </button>
+        }
+      </div>
     </article>
   `,
 })
 export class CartaoCurso {
   readonly curso = input.required<Curso>();
+  readonly mostrarAcaoPlano = input<boolean>(false);
+  readonly noPlano = input<boolean>(false);
+  readonly statusPlano = input<StatusCursoEstudo | null>(null);
+  readonly salvandoPlano = input<boolean>(false);
+  readonly adicionarAoPlano = output<Curso>();
   protected readonly rotuloCertificado = rotuloCertificado;
+  protected readonly rotuloStatusCursoEstudo = rotuloStatusCursoEstudo;
   protected readonly formatarCargaHoraria = formatarCargaHoraria;
   protected readonly formatarDataCivil = formatarDataCivil;
 }

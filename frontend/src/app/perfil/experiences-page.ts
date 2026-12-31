@@ -13,10 +13,21 @@ import { Experiencia, ApiHistoricoProfissional } from './history-api';
     <div class="grade-dupla">
       <form class="painel" [formGroup]="form" (ngSubmit)="salvar()">
         <h2>{{ editing() ? 'Editar experiência' : 'Adicionar experiência' }}</h2>
-        <label for="role">Função ou atividade</label>
-        <input id="role" formControlName="role" maxlength="150" required />
-        <label for="organization">Organização (opcional)</label>
-        <input id="organization" formControlName="organization" maxlength="150" />
+        <label for="role">Cargo ou função</label>
+        <input
+          id="role"
+          formControlName="role"
+          maxlength="150"
+          placeholder="Ex.: Analista Administrativa, Desenvolvedora Java"
+          required
+        />
+        <label for="organization">Empresa ou organização (opcional)</label>
+        <input
+          id="organization"
+          formControlName="organization"
+          maxlength="150"
+          placeholder="Ex.: Banco Exemplo, Hospital São Lucas"
+        />
         <label for="from">Data de início (opcional)</label>
         <input id="from" formControlName="startedOn" type="date" />
         <label for="to">Data de término (opcional)</label>
@@ -39,7 +50,7 @@ import { Experiencia, ApiHistoricoProfissional } from './history-api';
           <p role="alert">{{ error() }}</p>
         }
         @if (salva()) {
-          <p class="aviso sucesso" role="status">Experiência salva.</p>
+          <p class="aviso sucesso" role="status">{{ mensagemSucesso() }}</p>
         }
         @if (!busy() && !error() && items().length === 0) {
           <p>Nenhuma experiência cadastrada.</p>
@@ -50,12 +61,41 @@ import { Experiencia, ApiHistoricoProfissional } from './history-api';
               <span
                 ><strong>{{ item.role }}</strong>
                 @if (item.organization) {
-                  <span>({{ item.organization }})</span>
+                  <span> · {{ item.organization }}</span>
                 }
               </span>
-              <button class="secundario" type="button" (click)="editar(item)">
-                Editar<span class="sr-only"> {{ item.role }}</span>
-              </button>
+              <div class="acoes">
+                @if (confirmandoExclusaoId() === item.id) {
+                  <button
+                    type="button"
+                    class="perigo"
+                    [disabled]="busy()"
+                    (click)="confirmarExclusao(item)"
+                  >
+                    Confirmar exclusão
+                  </button>
+                  <button
+                    class="secundario"
+                    type="button"
+                    [disabled]="busy()"
+                    (click)="confirmandoExclusaoId.set(null)"
+                  >
+                    Cancelar
+                  </button>
+                } @else {
+                  <button class="secundario" type="button" [disabled]="busy()" (click)="editar(item)">
+                    Editar<span class="sr-only"> {{ item.role }}</span>
+                  </button>
+                  <button
+                    class="secundario"
+                    type="button"
+                    [disabled]="busy()"
+                    (click)="solicitarExclusao(item)"
+                  >
+                    Excluir<span class="sr-only"> {{ item.role }}</span>
+                  </button>
+                }
+              </div>
             </li>
           }
         </ul>
@@ -77,6 +117,8 @@ export class PaginaExperiencias {
   protected readonly busy = signal(false);
   protected readonly error = signal('');
   protected readonly salva = signal(false);
+  protected readonly mensagemSucesso = signal('Experiência salva.');
+  protected readonly confirmandoExclusaoId = signal<number | null>(null);
   protected readonly page = signal(0);
   protected readonly hasNext = signal(false);
   protected readonly form = this.builder.group({
@@ -125,10 +167,37 @@ export class PaginaExperiencias {
     this.form.reset();
   }
 
+  protected solicitarExclusao(experience: Experiencia): void {
+    this.salva.set(false);
+    this.error.set('');
+    this.confirmandoExclusaoId.set(experience.id);
+  }
+
+  protected confirmarExclusao(experience: Experiencia): void {
+    this.error.set('');
+    this.busy.set(true);
+    this.api.removerExperiencia(experience.id).subscribe({
+      next: () => {
+        if (this.editing()?.id === experience.id) {
+          this.limpar();
+        }
+        this.confirmandoExclusaoId.set(null);
+        this.mensagemSucesso.set('Experiência excluída. Seu currículo refletirá a alteração.');
+        this.salva.set(true);
+        const proximaPagina = this.items().length === 1 && this.page() > 0 ? this.page() - 1 : this.page();
+        this.carregar(proximaPagina);
+      },
+      error: (error: HttpErrorResponse) => {
+        this.error.set(error.error?.detail ?? 'Não foi possível excluir a experiência.');
+        this.busy.set(false);
+      },
+    });
+  }
+
   protected salvar(): void {
     this.salva.set(false);
     if (this.form.invalid) {
-      this.error.set('Informe a função ou atividade.');
+      this.error.set('Informe o cargo ou função.');
       return;
     }
     this.error.set('');
@@ -148,6 +217,7 @@ export class PaginaExperiencias {
       )
       .subscribe({
         next: () => {
+          this.mensagemSucesso.set('Experiência salva.');
           this.salva.set(true);
           this.limpar();
           this.carregar(current ? this.page() : 0);

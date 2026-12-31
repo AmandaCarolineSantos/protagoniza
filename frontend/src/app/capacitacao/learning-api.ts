@@ -33,11 +33,79 @@ export function formatarDataCivil(data: string | null | undefined): string {
   return data ? data.split('-').reverse().join('/') : '';
 }
 
+export type StatusCursoEstudo = 'NAO_INICIADO' | 'EM_ANDAMENTO' | 'CONCLUIDO';
+
+export function rotuloStatusCursoEstudo(status: StatusCursoEstudo | null | undefined): string {
+  switch (status) {
+    case 'EM_ANDAMENTO':
+      return 'Em andamento';
+    case 'CONCLUIDO':
+      return 'Concluído';
+    default:
+      return 'Não iniciado';
+  }
+}
+
 export interface FiltrosCursos {
   skillId?: number | null;
   institution?: string | null;
   freeCertificate?: boolean;
   availableOnly?: boolean;
+  query?: string | null;
+}
+
+export interface CursoEstudo {
+  courseId: number;
+  title: string;
+  institution: string;
+  durationMinutes: number | null;
+  accessUrl: string;
+  certificateType: ClassificacaoCertificado;
+  enrollmentDeadline: string | null;
+  enrollmentOpen: boolean;
+  language?: string | null;
+  lastVerifiedAt?: string | null;
+  skillNames: string[];
+  status: StatusCursoEstudo;
+  addedAt: string;
+  startedAt: string | null;
+  completedAt: string | null;
+  addedToResume: boolean;
+}
+
+export interface IndicadoresEstudo {
+  totalCourses: number;
+  notStartedCount: number;
+  inProgressCount: number;
+  completedCount: number;
+  completionPercent: number;
+  totalMinutes: number;
+  completedMinutes: number;
+  remainingMinutes: number;
+  coursesWithoutDuration: number;
+  remainingDurationIncomplete: boolean;
+  weeklyLearningHours: number | null;
+  estimatedRemainingWeeks: number | null;
+}
+
+export interface ResumoPlanoEstudos {
+  courses: CursoEstudo[];
+  summary: IndicadoresEstudo;
+}
+
+export interface DadosInclusaoCurriculo {
+  name: string;
+  institution: string | null;
+  workloadHours: number | null;
+  completedOn: string | null;
+}
+
+export interface ResultadoInclusaoCurriculo {
+  certificationId: number;
+  name: string;
+  institution: string | null;
+  workloadHours: number | null;
+  completedOn: string | null;
 }
 
 export interface Curso {
@@ -94,6 +162,7 @@ export class ApiCapacitacao {
       if (filtros.institution) params['institution'] = filtros.institution;
       if (filtros.freeCertificate) params['freeCertificate'] = true;
       if (filtros.availableOnly === false) params['availableOnly'] = false;
+      if (filtros.query && filtros.query.trim()) params['query'] = filtros.query.trim();
     }
     return this.http.get<{ items: Curso[]; hasNext: boolean; total?: number }>('/api/v1/courses', {
       params,
@@ -116,6 +185,35 @@ export class ApiCapacitacao {
 
   estimarPlano(courseIds: number[]) {
     return this.http.post<EstimativaPlano>('/api/v1/plans/preview/estimate', { courseIds });
+  }
+
+  consultarPlanoEstudos() {
+    return this.http.get<ResumoPlanoEstudos>('/api/v1/study-plan');
+  }
+
+  salvarPlanoEstudos(courseIds: number[]) {
+    return this.http.put<ResumoPlanoEstudos>('/api/v1/study-plan/courses', { courseIds });
+  }
+
+  adicionarCursoPlanoEstudos(courseId: number) {
+    return this.http.post<ResumoPlanoEstudos>(`/api/v1/study-plan/courses/${courseId}`, {});
+  }
+
+  atualizarStatusCursoEstudo(courseId: number, status: StatusCursoEstudo) {
+    return this.http.patch<ResumoPlanoEstudos>(`/api/v1/study-plan/courses/${courseId}/status`, {
+      status,
+    });
+  }
+
+  removerCursoPlanoEstudos(courseId: number) {
+    return this.http.delete<ResumoPlanoEstudos>(`/api/v1/study-plan/courses/${courseId}`);
+  }
+
+  adicionarCursoAoCurriculo(courseId: number, dados: DadosInclusaoCurriculo) {
+    return this.http.post<ResultadoInclusaoCurriculo>(
+      `/api/v1/study-plan/courses/${courseId}/resume-certification`,
+      dados,
+    );
   }
 
   buscarOportunidades(location: string, page: number, keywords?: string) {

@@ -35,7 +35,8 @@ import { Component } from '@angular/core';
           de afastamento do mercado (opcional; ausência não impede nenhuma jornada e não filtra
           vagas), área profissional anterior, área e profissão desejadas, disponibilidade semanal de
           estudo, experiências profissionais, formação acadêmica, cursos e certificações pessoais,
-          idiomas, competências confirmadas, planos, metas e preferências de montagem do currículo
+          idiomas, competências confirmadas, planos, cursos selecionados e status de acompanhamento
+          de estudos, metas e preferências de montagem do currículo
           (modelo selecionado, telefone/cidade opcionais, objetivo, resumo, links profissionais e
           seções visíveis). Esses dados são usados para montar seu plano de desenvolvimento
           personalizado, acompanhar seu progresso e gerar seu currículo sob demanda.

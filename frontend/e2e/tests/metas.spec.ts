@@ -74,7 +74,7 @@ test.describe('Metas e progresso — criação, separação, filtros, confirmaç
       .click();
     await expect(
       page.getByText(
-        'Deseja marcar esta meta como concluída? Atualmente, essa ação não pode ser desfeita.',
+        'Deseja marcar esta meta como concluída? Caso marque por engano, você poderá reabri-la a qualquer momento.',
       ),
     ).toBeVisible();
     await page.getByRole('button', { name: 'Cancelar' }).click();

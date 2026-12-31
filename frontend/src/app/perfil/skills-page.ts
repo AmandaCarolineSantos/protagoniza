@@ -172,7 +172,7 @@ interface ExperienciaEditavel {
                         />
                       </div>
                       <div>
-                        <label [for]="'exp-org-' + $index">Empresa / Organização</label>
+                        <label [for]="'exp-org-' + $index">Empresa ou organização</label>
                         <input
                           [id]="'exp-org-' + $index"
                           type="text"
@@ -181,6 +181,17 @@ interface ExperienciaEditavel {
                           [name]="'exp-org-' + $index"
                         />
                       </div>
+                    </div>
+                    <div class="acoes-inline">
+                      <button
+                        type="button"
+                        class="secundario"
+                        (click)="inverterCargoEmpresa(exp)"
+                      >
+                        Inverter cargo e empresa
+                      </button>
+                    </div>
+                    <div class="grade-campos-exp">
                       <div>
                         <label [for]="'exp-start-' + $index">Data de início</label>
                         <input
@@ -575,6 +586,12 @@ export class PaginaCompetencias {
   protected cancelarImportacao(): void {
     this.experienciasRevisao.set([]);
     this.mensagemImportacao.set('');
+  }
+
+  protected inverterCargoEmpresa(exp: ExperienciaEditavel): void {
+    const cargoAtual = exp.role;
+    exp.role = exp.organization;
+    exp.organization = cargoAtual;
   }
 
   protected rotuloConfiabilidade(nivel: ConfiabilidadeDado): string {

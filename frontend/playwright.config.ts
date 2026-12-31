@@ -15,6 +15,7 @@ const fluxosCriticos = [
   /responsividade\.spec\.ts/,
   /jornadas\.spec\.ts/,
   /tutorial-e-temas\.spec\.ts/,
+  /acompanhamento-estudos\.spec\.ts/,
 ];
 
 export default defineConfig({
@@ -77,6 +78,7 @@ export default defineConfig({
         /cursos\.spec\.ts/,
         /metas\.spec\.ts/,
         /tutorial-e-temas\.spec\.ts/,
+        /acompanhamento-estudos\.spec\.ts/,
       ],
       use: {
         ...devices['Pixel 7'],
@@ -92,6 +94,7 @@ export default defineConfig({
         /cursos\.spec\.ts/,
         /metas\.spec\.ts/,
         /tutorial-e-temas\.spec\.ts/,
+        /acompanhamento-estudos\.spec\.ts/,
       ],
       use: {
         ...devices['iPhone 14'],

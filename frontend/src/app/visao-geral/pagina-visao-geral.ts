@@ -3,7 +3,12 @@ import { Component, DestroyRef, computed, inject, signal } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { RouterLink } from '@angular/router';
 import { Observable } from 'rxjs';
-import { ApiCapacitacao, PreviaPlano } from '../capacitacao/learning-api';
+import {
+  ApiCapacitacao,
+  PreviaPlano,
+  ResumoPlanoEstudos,
+  formatarCargaHoraria,
+} from '../capacitacao/learning-api';
 import { EstadoInscricaoCurso } from '../capacitacao/estado-inscricao-curso';
 import { Icone } from '../compartilhado/icone';
 import { ApiMetas, Meta, ProgressoMetas } from '../metas/goals-api';
@@ -189,6 +194,54 @@ export const CHAVE_ORIENTACAO_INICIAL = 'protagoniza.boasVindasDispensada';
         </section>
       </div>
       <div class="grade-visao">
+        <section class="painel" aria-labelledby="titulo-resumo-estudos">
+          <span class="icone-painel"><app-icone nome="curso" /></span>
+          <h2 id="titulo-resumo-estudos">Acompanhamento de estudos</h2>
+          @if (planoEstudos(); as estudos) {
+            @if (estudos.summary.totalCourses === 0) {
+              <p class="texto-suave">
+                Você ainda não salvou cursos no seu plano de estudos. Explore o catálogo gratuito ou
+                selecione cursos recomendados no seu plano.
+              </p>
+              <p class="rodape-visao">
+                <a class="link-acao" routerLink="/plano"
+                  >Continuar meus estudos <app-icone nome="seta"
+                /></a>
+              </p>
+            } @else {
+              <div class="cabecalho-linha">
+                <label for="progresso-estudos-visao"
+                  >{{ estudos.summary.completedCount }} de {{ estudos.summary.totalCourses }}
+                  curso(s) concluído(s)</label
+                >
+                <strong>{{ estudos.summary.completionPercent }}%</strong>
+              </div>
+              <progress
+                id="progresso-estudos-visao"
+                [value]="estudos.summary.completionPercent"
+                max="100"
+              ></progress>
+              <p class="texto-suave">
+                Selecionados: <strong>{{ estudos.summary.totalCourses }}</strong> · Em andamento:
+                <strong>{{ estudos.summary.inProgressCount }}</strong> · Concluídos:
+                <strong>{{ estudos.summary.completedCount }}</strong>
+              </p>
+              <p class="texto-suave">
+                Carga horária concluída:
+                <strong>{{ formatarCargaHoraria(estudos.summary.completedMinutes) }}</strong>
+              </p>
+              <p class="rodape-visao">
+                <a class="link-acao" routerLink="/plano"
+                  >Continuar meus estudos <app-icone nome="seta"
+                /></a>
+              </p>
+            }
+          } @else if (falhas().has('estudos')) {
+            <p role="alert">Não foi possível carregar o acompanhamento de estudos.</p>
+          } @else {
+            <p role="status">Carregando estudos…</p>
+          }
+        </section>
         <section class="painel">
           <span class="icone-painel"><app-icone nome="plano" /></span>
           <h2>Meu desenvolvimento</h2>
@@ -231,6 +284,8 @@ export const CHAVE_ORIENTACAO_INICIAL = 'protagoniza.boasVindasDispensada';
             <p role="status">Carregando plano…</p>
           }
         </section>
+      </div>
+      <div class="grade-visao">
         <section class="painel">
           <span class="icone-painel verde"><app-icone nome="meta" /></span>
           <h2>Metas pendentes</h2>
@@ -267,6 +322,7 @@ export const CHAVE_ORIENTACAO_INICIAL = 'protagoniza.boasVindasDispensada';
 export class PaginaVisaoGeral {
   private readonly destruicao = inject(DestroyRef);
   private readonly catalogo = inject(ApiHistoricoProfissional);
+  protected readonly formatarCargaHoraria = formatarCargaHoraria;
   protected readonly orientacaoDispensada = signal(PaginaVisaoGeral.lerOrientacaoDispensada());
   protected readonly detalhesPlataformaAbertos = signal(false);
   protected readonly perfil = signal<Perfil | null>(null);
@@ -274,6 +330,7 @@ export class PaginaVisaoGeral {
   protected readonly profissaoFalhou = signal(false);
   protected readonly progresso = signal<ProgressoMetas | null>(null);
   protected readonly plano = signal<PreviaPlano | null>(null);
+  protected readonly planoEstudos = signal<ResumoPlanoEstudos | null>(null);
   protected readonly motivoPlano = signal('');
   protected readonly pendencias = signal<Meta[] | null>(null);
   protected readonly haMaisMetas = signal(false);
@@ -301,8 +358,12 @@ export class PaginaVisaoGeral {
       this.pendencias.set(items.filter((meta) => !meta.completedAt).slice(0, 4));
       this.haMaisMetas.set(hasNext);
     });
-    this.observar('plano', inject(ApiCapacitacao).consultarPlano(), (plano) =>
+    const capacitacao = inject(ApiCapacitacao);
+    this.observar('plano', capacitacao.consultarPlano(), (plano) =>
       this.plano.set(plano),
+    );
+    this.observar('estudos', capacitacao.consultarPlanoEstudos(), (estudos) =>
+      this.planoEstudos.set(estudos),
     );
   }
 
