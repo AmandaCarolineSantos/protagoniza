@@ -5,11 +5,13 @@ import java.util.List;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.Min;
 import jakarta.validation.constraints.NotBlank;
+import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Size;
 import org.springframework.data.domain.Slice;
 import org.springframework.http.HttpStatus;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.security.oauth2.jwt.Jwt;
+import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PatchMapping;
 import org.springframework.web.bind.annotation.PathVariable;
@@ -62,7 +64,22 @@ class ControladorMeta {
         return goals.concluir(Long.parseLong(jwt.getSubject()), id);
     }
 
+    @PatchMapping("/{id}/status")
+    RespostaMeta alterarStatus(@AuthenticationPrincipal Jwt jwt, @PathVariable long id,
+                               @Valid @RequestBody AtualizacaoStatusMeta input) {
+        return goals.alterarStatus(Long.parseLong(jwt.getSubject()), id, input.status());
+    }
+
+    @DeleteMapping("/{id}")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    void excluir(@AuthenticationPrincipal Jwt jwt, @PathVariable long id) {
+        goals.excluir(Long.parseLong(jwt.getSubject()), id);
+    }
+
     record DadosMeta(@NotBlank @Size(max = 255) String title) {
+    }
+
+    record AtualizacaoStatusMeta(@NotNull StatusMeta status) {
     }
 
     record PaginaMetas(List<RespostaMeta> items, boolean hasNext) {

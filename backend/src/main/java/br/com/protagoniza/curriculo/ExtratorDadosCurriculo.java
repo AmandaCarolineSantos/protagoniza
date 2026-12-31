@@ -258,20 +258,25 @@ final class ExtratorDadosCurriculo {
             String primeira = cabecalhoLinhas.getFirst();
             String[] partes = separarCargoEmpresa(primeira);
             if (partes != null) {
-                cargo = partes[0];
-                empresa = partes[1];
+                String[] ordenado = classificarCargoEEmpresa(partes[0], partes[1]);
+                cargo = ordenado[0];
+                empresa = ordenado[1];
                 if (cabecalhoLinhas.size() > 1 && indicePeriodo != 1) {
                     descricaoLinhas.add(cabecalhoLinhas.get(1));
                 }
             } else {
-                cargo = primeira;
                 if (cabecalhoLinhas.size() > 1) {
                     String segunda = cabecalhoLinhas.get(1);
                     if (segunda.length() <= 100 && !segunda.endsWith(".")) {
-                        empresa = segunda;
+                        String[] ordenado = classificarCargoEEmpresa(primeira, segunda);
+                        cargo = ordenado[0];
+                        empresa = ordenado[1];
                     } else {
+                        cargo = primeira;
                         descricaoLinhas.add(segunda);
                     }
+                } else {
+                    cargo = primeira;
                 }
             }
         }
@@ -336,6 +341,69 @@ final class ExtratorDadosCurriculo {
                 false,
                 null
         ));
+    }
+
+    private static final Set<String> PALAVRAS_CARGO = Set.of(
+            "analista", "assistente", "auxiliar", "desenvolvedor", "desenvolvedora",
+            "engenheiro", "engenheira", "coordenador", "coordenadora", "gerente",
+            "estagiario", "estagiaria", "professor", "professora", "enfermeiro", "enfermeira",
+            "tecnico", "tecnica", "consultor", "consultora", "vendedor", "vendedora",
+            "atendente", "recepcionista", "operador", "operadora", "supervisor", "supervisora",
+            "diretor", "diretora", "especialista", "lider", "product", "developer",
+            "engineer", "manager", "designer", "scrum", "qa", "devops", "cientista",
+            "contador", "contadora", "advogado", "advogada", "psicologo", "psicologa",
+            "nutricionista", "farmaceutico", "farmaceutica", "pedagogo", "pedagoga",
+            "secretaria", "secretario", "comprador", "compradora", "caixa", "balconista",
+            "fisioterapeuta", "suporte", "tester", "arquiteto", "arquiteta", "programador",
+            "programadora", "trainee", "jovem aprendiz", "aprendiz", "monitor", "monitora",
+            "instrutor", "instrutora", "redator", "redatora", "social media", "auditor", "auditora"
+    );
+
+    private static final Set<String> PALAVRAS_EMPRESA = Set.of(
+            "ltda", "s.a", "s/a", "eireli", "epp", "banco", "hospital", "clinica",
+            "escola", "colegio", "universidade", "faculdade", "instituto", "prefeitura",
+            "secretaria municipal", "secretaria estadual", "ministerio", "grupo",
+            "industria", "comercio", "servicos", "tecnologia", "solucoes", "consultoria",
+            "farmacia", "supermercado", "lojas", "magazine", "rede", "fundacao",
+            "associacao", "cooperativa", "agencia", "escritorio", "laboratorio",
+            "centro medico", "corp", "inc", "tech", "systems", "solutions", "software",
+            "labs", "studio", "digital", "saude", "educacao", "seguros", "logistica",
+            "alimentos", "varejo", "telecom", "energia", "engenharia"
+    );
+
+    /**
+     * Classifica qual segmento corresponde a cargo e qual corresponde a empresa/organizacao,
+     * tratando tanto curriculos no formato "Cargo - Empresa" quanto "Empresa - Cargo"
+     * (ou duas linhas em qualquer ordem). Em caso de empate ou ambiguidade, preserva a ordem original.
+     */
+    static String[] classificarCargoEEmpresa(String primeiro, String segundo) {
+        int scoreCargoPrimeiro = pontuarTermos(primeiro, PALAVRAS_CARGO);
+        int scoreEmpresaPrimeiro = pontuarTermos(primeiro, PALAVRAS_EMPRESA);
+        int scoreCargoSegundo = pontuarTermos(segundo, PALAVRAS_CARGO);
+        int scoreEmpresaSegundo = pontuarTermos(segundo, PALAVRAS_EMPRESA);
+
+        int evidenciaOrdemNormal = scoreCargoPrimeiro + scoreEmpresaSegundo;
+        int evidenciaOrdemInvertida = scoreEmpresaPrimeiro + scoreCargoSegundo;
+
+        if (evidenciaOrdemInvertida > evidenciaOrdemNormal
+                && (scoreCargoSegundo > scoreCargoPrimeiro || scoreEmpresaPrimeiro > scoreEmpresaSegundo)) {
+            return new String[]{segundo, primeiro};
+        }
+        return new String[]{primeiro, segundo};
+    }
+
+    private static int pontuarTermos(String texto, Set<String> termos) {
+        if (texto == null || texto.isBlank()) {
+            return 0;
+        }
+        String norm = " " + NormalizadorTextoCurriculo.normalizarParaComparacao(texto) + " ";
+        int pontos = 0;
+        for (String termo : termos) {
+            if (norm.contains(" " + termo + " ")) {
+                pontos++;
+            }
+        }
+        return pontos;
     }
 
     private static String[] separarCargoEmpresa(String linha) {
