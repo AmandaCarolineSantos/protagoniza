@@ -12,7 +12,7 @@ Plataforma web gratuita de **orientação profissional**, **desenvolvimento de c
 
 > **Plataforma em produção:** [https://protagoniza.duckdns.org](https://protagoniza.duckdns.org)
 >
-> **Autoria:** Amanda Sá · **Versão funcional implantada:** `cbb1121` · **Migrations:** Flyway `V1`–`V23`
+> **Autoria:** Amanda Sá · **Versão funcional implantada:** `439cf80` · **Migrations:** Flyway `V1`–`V23`
 >
 > **Identidade visual:** Primária `#6D28D9` · Secundária `#A78BFA` · Fundo `#F5F3FF` · Texto `#1E293B` · Progresso `#16A34A`
 
