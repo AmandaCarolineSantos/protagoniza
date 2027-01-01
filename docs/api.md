@@ -89,7 +89,7 @@ Exemplo de resposta — `POST /api/v1/orientacao/afinidades`:
 | `GET` | `/api/v1/catalog/areas` | JWT | `200` | Lista paginada das áreas profissionais (`page`) |
 | `GET` | `/api/v1/catalog/areas/{id}/professions` | JWT | `200` | Lista paginada das profissões da área (`page`) |
 | `GET` | `/api/v1/catalog/skills` | JWT | `200` | Busca competências por nome ou sinônimo (`q`, `page`) |
-| `GET` | `/api/v1/courses` | JWT | `200` | Lista paginada de cursos gratuitos com filtros combináveis (`skillId`, `institution`, `freeCertificate`, `availableOnly` padrão `true` avaliado no fuso `America/Sao_Paulo`, `page`), retornando `items`, `hasNext`, `total` (contagem real filtrada), `durationMinutes`, `certificateType`, `enrollmentDeadline`, `enrollmentOpen`, `language` e `lastVerifiedAt` |
+| `GET` | `/api/v1/courses` | JWT | `200` | Lista paginada de cursos gratuitos com filtros combináveis (`skillId`, `institution`, `freeCertificate`, `availableOnly` padrão `true` avaliado no fuso `America/Sao_Paulo`, `query` com correspondência por limite de palavra/token técnico preservando `Java` ≠ `JavaScript`, `C` ≠ `C++`/`C#`, `.NET`, `SQL` ≠ `NoSQL` e ordenação por relevância, `page`), retornando `items`, `hasNext`, `total` (contagem real filtrada), `institutionCount` (contagem real de instituições distintas no conjunto filtrado), `durationMinutes`, `certificateType`, `enrollmentDeadline`, `enrollmentOpen`, `language` e `lastVerifiedAt` |
 | `GET` | `/api/v1/courses/institutions` | JWT | `200` | Lista ordenada das instituições com cursos gratuitos (`availableOnly` padrão `true` retorna apenas instituições com ofertas abertas; `availableOnly=false` inclui todas as cadastradas) |
 
 ## 7. Plano personalizado
@@ -115,7 +115,7 @@ Exemplo de resposta — `POST /api/v1/orientacao/afinidades`:
 
 | Método | Rota | Auth | Status | Finalidade |
 | --- | --- | --- | --- | --- |
-| `GET` | `/api/v1/opportunities` | JWT | `200` / `409` / `502` / `503` | Consulta vagas na API Jooble usando a profissão desejada do perfil + `location` + `page`. Retorna `503` quando `PROTAGONIZA_JOOBLE_ENABLED=false` |
+| `GET` | `/api/v1/opportunities` | JWT | `200` / `400` / `409` / `429` / `502` / `503` | Consulta vagas na API Jooble usando a profissão desejada do perfil (ou `keywords`), `location` (opcional quando `modality=REMOTO`), `modality` (`TODAS`, `REMOTO`, `HIBRIDO`, `PRESENCIAL` — estratégia aproximada por palavra-chave) e `page`. Deduplica vagas repetidas da página atual (por `id`, URL canônica sem `utm_*` ou assinatura completa quando `id` ausente) preservando `reportedTotal`. Retorna `503` quando `PROTAGONIZA_JOOBLE_ENABLED=false` |
 
 ## Acompanhamento de estudos, busca no catálogo e metas evoluídas (`V23`)
 

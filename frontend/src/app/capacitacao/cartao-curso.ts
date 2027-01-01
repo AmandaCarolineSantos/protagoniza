@@ -1,4 +1,4 @@
-import { Component, input, output } from '@angular/core';
+import { Component, input, output, signal } from '@angular/core';
 import { Icone } from '../compartilhado/icone';
 import { EstadoInscricaoCurso } from './estado-inscricao-curso';
 import {
@@ -109,7 +109,7 @@ import {
       }
       @if (noPlano()) {
         <div class="status-plano-catalogo">
-          <span class="rotulo sucesso">Adicionado ao meu plano</span>
+          <span class="rotulo sucesso">No meu plano</span>
           @if (statusPlano(); as st) {
             <span
               class="rotulo"
@@ -120,6 +120,33 @@ import {
               {{ rotuloStatusCursoEstudo(st) }}
             </span>
           }
+        </div>
+      }
+      @if (confirmandoRemocao()) {
+        <div class="aviso" role="region" aria-label="Confirmar remoção do curso do plano">
+          <p style="margin: 0 0 0.5rem">
+            Este curso possui progresso registrado ({{ rotuloStatusCursoEstudo(statusPlano()) }}).
+            Ao remover do plano, o acompanhamento de estudo será descartado, mas eventuais registros
+            já salvos no seu currículo permanecem preservados.
+          </p>
+          <div class="acoes">
+            <button
+              type="button"
+              class="perigo botao-plano-curso"
+              [disabled]="salvandoPlano()"
+              (click)="confirmarRemocao()"
+            >
+              Confirmar remoção
+            </button>
+            <button
+              type="button"
+              class="secundario botao-plano-curso"
+              [disabled]="salvandoPlano()"
+              (click)="confirmandoRemocao.set(false)"
+            >
+              Cancelar
+            </button>
+          </div>
         </div>
       }
       <div class="rodape-cartao-curso">
@@ -137,6 +164,16 @@ import {
             {{ salvandoPlano() ? 'Adicionando…' : 'Adicionar ao meu plano' }}
           </button>
         }
+        @if (mostrarAcaoPlano() && noPlano() && !confirmandoRemocao()) {
+          <button
+            type="button"
+            class="secundario botao-plano-curso"
+            [disabled]="salvandoPlano()"
+            (click)="solicitarRemocao()"
+          >
+            {{ salvandoPlano() ? 'Removendo…' : 'Remover do plano' }}
+          </button>
+        }
       </div>
     </article>
   `,
@@ -148,8 +185,23 @@ export class CartaoCurso {
   readonly statusPlano = input<StatusCursoEstudo | null>(null);
   readonly salvandoPlano = input<boolean>(false);
   readonly adicionarAoPlano = output<Curso>();
+  readonly removerDoPlano = output<Curso>();
+  protected readonly confirmandoRemocao = signal(false);
   protected readonly rotuloCertificado = rotuloCertificado;
   protected readonly rotuloStatusCursoEstudo = rotuloStatusCursoEstudo;
   protected readonly formatarCargaHoraria = formatarCargaHoraria;
   protected readonly formatarDataCivil = formatarDataCivil;
+
+  protected solicitarRemocao(): void {
+    if (this.statusPlano() && this.statusPlano() !== 'NAO_INICIADO') {
+      this.confirmandoRemocao.set(true);
+      return;
+    }
+    this.removerDoPlano.emit(this.curso());
+  }
+
+  protected confirmarRemocao(): void {
+    this.confirmandoRemocao.set(false);
+    this.removerDoPlano.emit(this.curso());
+  }
 }

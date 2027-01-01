@@ -16,6 +16,7 @@ import {
   ApiCapacitacao,
   EstimativaPlano,
   FiltrosCursos,
+  ModalidadeVaga,
   Oportunidade,
   PreviaPlano,
   ResumoPlanoEstudos,
@@ -25,6 +26,20 @@ import {
   rotuloCertificado,
   rotuloStatusCursoEstudo,
 } from './learning-api';
+
+type OrdenacaoVagas = 'RELEVANCIA' | 'RECENTES' | 'ANTIGAS';
+
+interface CursoRecomendadoUnico {
+  id: number;
+  title: string;
+  institution: string;
+  durationMinutes: number | null;
+  accessUrl: string;
+  certificateType: Curso['certificateType'];
+  enrollmentDeadline: string | null;
+  enrollmentOpen: boolean;
+  skillNames: string[];
+}
 
 @Component({
   imports: [ReactiveFormsModule, CartaoCurso, RouterLink],
@@ -145,7 +160,10 @@ import {
       </form>
       @if (mensagemPlano()) {
         <p class="aviso sucesso" role="status">
-          {{ mensagemPlano() }} <a routerLink="/plano">Ver no meu plano</a>
+          {{ mensagemPlano() }}
+          @if (mostrarLinkPlano()) {
+            <a routerLink="/plano">Ver no meu plano</a>
+          }
         </p>
       }
       @if (erroPlano()) {
@@ -159,12 +177,18 @@ import {
       }
       @if (!loading() && !error() && total() !== null) {
         <p class="aviso" role="status">
-          @if (filtroAplicado().availableOnly === false) {
-            <strong>{{ total() }}</strong> oferta(s) cadastrada(s) (incluindo encerradas) em
-            <strong>{{ instituicoes().length }}</strong> instituição(ões).
+          @if (total() === 0) {
+            Nenhuma oferta encontrada.
+          } @else if (filtroAplicado().availableOnly === false) {
+            <strong>{{ total() }}</strong>
+            {{ total() === 1 ? 'oferta cadastrada' : 'ofertas cadastradas' }} (incluindo encerradas)
+            em <strong>{{ instituicoesExibidas() }}</strong>
+            {{ instituicoesExibidas() === 1 ? 'instituição' : 'instituições' }}.
           } @else {
-            <strong>{{ total() }}</strong> oferta(s) gratuita(s) disponível(is) em
-            <strong>{{ instituicoes().length }}</strong> instituição(ões) com inscrições abertas.
+            <strong>{{ total() }}</strong>
+            {{ total() === 1 ? 'oferta gratuita' : 'ofertas gratuitas' }} em
+            <strong>{{ instituicoesExibidas() }}</strong>
+            {{ instituicoesExibidas() === 1 ? 'instituição' : 'instituições' }}.
           }
         </p>
       }
@@ -187,6 +211,7 @@ import {
               [statusPlano]="cursosNoPlano().get(course.id) ?? null"
               [salvandoPlano]="adicionandoCursoId() === course.id"
               (adicionarAoPlano)="adicionarAoPlano($event)"
+              (removerDoPlano)="removerDoPlano($event)"
             />
           </li>
         }
@@ -233,6 +258,7 @@ export class PaginaCursos {
   protected readonly cursosNoPlano = signal<Map<number, StatusCursoEstudo>>(new Map());
   protected readonly adicionandoCursoId = signal<number | null>(null);
   protected readonly mensagemPlano = signal('');
+  protected readonly mostrarLinkPlano = signal(true);
   protected readonly erroPlano = signal('');
   protected readonly filtroAplicado = signal<FiltrosCursos>({
     skillId: null,
@@ -249,6 +275,10 @@ export class PaginaCursos {
   });
   protected readonly courses = signal<Curso[]>([]);
   protected readonly total = signal<number | null>(null);
+  protected readonly totalInstituicoesFiltradas = signal<number | null>(null);
+  protected readonly instituicoesExibidas = computed(
+    () => this.totalInstituicoesFiltradas() ?? this.instituicoes().length,
+  );
   protected readonly page = signal(0);
   protected readonly hasNext = signal(false);
   protected readonly loading = signal(false);
@@ -293,11 +323,37 @@ export class PaginaCursos {
       .subscribe({
         next: (resumo) => {
           this.atualizarMapaPlano(resumo);
+          this.mostrarLinkPlano.set(true);
           this.mensagemPlano.set(`"${curso.title}" foi adicionado ao seu plano de estudos.`);
         },
         error: (erro: HttpErrorResponse) => {
           this.erroPlano.set(
             erro.error?.detail ?? 'Não foi possível adicionar o curso ao seu plano de estudos.',
+          );
+        },
+      });
+  }
+
+  protected removerDoPlano(curso: Curso): void {
+    if (this.adicionandoCursoId() !== null) return;
+    this.adicionandoCursoId.set(curso.id);
+    this.mensagemPlano.set('');
+    this.erroPlano.set('');
+    this.api
+      .removerCursoPlanoEstudos(curso.id)
+      .pipe(
+        takeUntilDestroyed(this.destruicao),
+        finalize(() => this.adicionandoCursoId.set(null)),
+      )
+      .subscribe({
+        next: (resumo) => {
+          this.atualizarMapaPlano(resumo);
+          this.mostrarLinkPlano.set(false);
+          this.mensagemPlano.set(`"${curso.title}" foi removido do seu plano de estudos.`);
+        },
+        error: (erro: HttpErrorResponse) => {
+          this.erroPlano.set(
+            erro.error?.detail ?? 'Não foi possível remover o curso do seu plano de estudos.',
           );
         },
       });
@@ -397,9 +453,10 @@ export class PaginaCursos {
         finalize(() => this.loading.set(false)),
       )
       .subscribe({
-        next: ({ items, hasNext, total }) => {
+        next: ({ items, hasNext, total, institutionCount }) => {
           this.courses.set(items);
           this.total.set(total ?? items.length);
+          this.totalInstituicoesFiltradas.set(institutionCount ?? null);
           this.hasNext.set(hasNext);
           this.page.set(page);
           this.filtroAplicado.set(filtros);
@@ -1003,10 +1060,11 @@ export class PaginaCursos {
             <div>
               <h2>Competências a desenvolver</h2>
               <p class="texto-suave">
-                Marque os cursos gratuitos que deseja incluir no seu plano de estudos e salve abaixo.
+                Cada curso recomendado aparece uma única vez abaixo, indicando todas as competências
+                que ele atende. Marque os cursos desejados e salve seu plano de estudos.
               </p>
             </div>
-            @if (plan.courses.length > 0) {
+            @if (cursosRecomendadosUnicos().length > 0) {
               <button
                 type="button"
                 [disabled]="salvandoEstudos()"
@@ -1019,71 +1077,93 @@ export class PaginaCursos {
           @if (plan.missingSkills.length === 0) {
             <p>Todas as competências do catálogo para essa profissão foram informadas.</p>
           } @else {
-            <ul class="lista-competencias-plano">
+            <ul class="lista-confirmadas" aria-label="Competências pendentes da profissão">
               @for (skill of plan.missingSkills; track skill.id) {
-                <li class="item-competencia">
-                  <h3>{{ skill.name }}</h3>
-                  @if (
-                    plan.skillsWithExpiredOffers?.includes(skill.id) &&
-                    cursosDaCompetencia(plan, skill.id).length > 0
-                  ) {
-                    <p class="aviso-sem-curso">
-                      Alguma oferta anterior para esta competência encerrou inscrições. Confira
-                      abaixo as alternativas gratuitas atualmente abertas.
-                    </p>
-                  }
-                  <ul class="lista-cursos-competencia">
-                    @for (course of cursosDaCompetencia(plan, skill.id); track course.id) {
-                      <li class="curso-plano">
-                        <input
-                          class="curso-plano-check"
-                          type="checkbox"
-                          [attr.aria-label]="'Selecionar ' + course.title + ' para o plano de estudos'"
-                          [checked]="selecionados().has(course.id)"
-                          [disabled]="course.enrollmentOpen === false && !selecionados().has(course.id)"
-                          (change)="alternarCurso(course.id)"
-                        />
-                        <div class="curso-plano-corpo">
-                          <div>
-                            <a [href]="course.accessUrl" target="_blank" rel="noopener noreferrer"
-                              ><strong>{{ course.title }}</strong></a
-                            >
-                            · <span class="texto-suave">{{ course.institution }}</span>
-                          </div>
-                          <div class="etiquetas-curso">
-                            <span class="rotulo sucesso">Curso gratuito</span>
-                            <span class="rotulo">{{
-                              formatarCargaHoraria(course.durationMinutes)
-                            }}</span>
-                            <span
-                              class="rotulo"
-                              [class.sucesso]="course.certificateType === 'GRATUITO'"
-                            >
-                              {{ rotuloCertificado(course.certificateType) }}
-                            </span>
-                            <app-estado-inscricao-curso
-                              [dataLimite]="course.enrollmentDeadline"
-                              [aberta]="course.enrollmentOpen"
-                            />
-                          </div>
-                        </div>
-                      </li>
-                    } @empty {
-                      <li class="aviso-sem-curso">
-                        @if (plan.skillsWithExpiredOffers?.includes(skill.id)) {
-                          As ofertas gratuitas cadastradas anteriormente para esta competência estão
-                          com inscrições encerradas no momento. Sua meta continua preservada.
-                        } @else {
-                          Ainda não existem cursos gratuitos disponíveis para esta competência. Você
-                          ainda pode gerar e acompanhar a meta correspondente.
-                        }
-                      </li>
-                    }
-                  </ul>
-                </li>
+                <li class="rotulo">{{ skill.name }}</li>
               }
             </ul>
-            @if (plan.courses.length > 0) {
+
+            @if (competenciasSemCursosAbertos().length > 0) {
+              <div class="empilhado" style="margin-top: 0.85rem">
+                @for (skill of competenciasSemCursosAbertos(); track skill.id) {
+                  <p class="aviso-sem-curso">
+                    <strong>{{ skill.name }}:</strong>
+                    @if (plan.skillsWithExpiredOffers?.includes(skill.id)) {
+                      As ofertas gratuitas cadastradas anteriormente para esta competência estão com
+                      inscrições encerradas no momento. Sua meta continua preservada.
+                    } @else {
+                      Ainda não existem cursos gratuitos disponíveis para esta competência. Você
+                      ainda pode gerar e acompanhar a meta correspondente.
+                    }
+                  </p>
+                }
+              </div>
+            }
+
+            @if (competenciasComOfertaEncerradaEAlternativa().length > 0) {
+              <p class="aviso-sem-curso" style="margin-top: 0.85rem">
+                Alguma oferta anterior para
+                <strong>{{ competenciasComOfertaEncerradaEAlternativa().join(', ') }}</strong>
+                encerrou inscrições. Confira abaixo as alternativas gratuitas atualmente abertas.
+              </p>
+            }
+
+            @if (cursosRecomendadosUnicos().length > 0) {
+              <h3 style="margin: 1rem 0 0.5rem; font-size: 1.05rem; color: var(--roxo)">
+                Cursos gratuitos recomendados ({{ cursosRecomendadosUnicos().length }})
+              </h3>
+              <ul class="lista-cursos-competencia" aria-label="Cursos gratuitos recomendados">
+                @for (course of cursosRecomendadosUnicos(); track course.id) {
+                  <li class="curso-plano">
+                    <input
+                      class="curso-plano-check"
+                      type="checkbox"
+                      [attr.aria-label]="'Selecionar ' + course.title + ' para o plano de estudos'"
+                      [checked]="selecionados().has(course.id)"
+                      [disabled]="course.enrollmentOpen === false && !selecionados().has(course.id)"
+                      (change)="alternarCurso(course.id)"
+                    />
+                    <div class="curso-plano-corpo">
+                      <div>
+                        <a [href]="course.accessUrl" target="_blank" rel="noopener noreferrer"
+                          ><strong>{{ course.title }}</strong></a
+                        >
+                        · <span class="texto-suave">{{ course.institution }}</span>
+                      </div>
+                      <div class="etiquetas-curso">
+                        <span class="rotulo sucesso">Curso gratuito</span>
+                        <span class="rotulo">{{
+                          formatarCargaHoraria(course.durationMinutes)
+                        }}</span>
+                        <span
+                          class="rotulo"
+                          [class.sucesso]="course.certificateType === 'GRATUITO'"
+                        >
+                          {{ rotuloCertificado(course.certificateType) }}
+                        </span>
+                        <app-estado-inscricao-curso
+                          [dataLimite]="course.enrollmentDeadline"
+                          [aberta]="course.enrollmentOpen"
+                        />
+                        @if (statusSalvoDoCurso(course.id); as statusSalvo) {
+                          <span class="rotulo sucesso">
+                            No meu plano · {{ rotuloStatusCursoEstudo(statusSalvo) }}
+                          </span>
+                        }
+                      </div>
+                      <div class="etiquetas-curso" aria-label="Competências atendidas por este curso">
+                        <span class="texto-suave">Competências atendidas:</span>
+                        @for (comp of course.skillNames; track comp) {
+                          <span class="rotulo">{{ comp }}</span>
+                        }
+                      </div>
+                    </div>
+                  </li>
+                }
+              </ul>
+            }
+
+            @if (cursosRecomendadosUnicos().length > 0) {
               <div class="barra-salvar-plano">
                 <span class="texto-suave">
                   {{ selecionados().size }} curso(s) marcado(s) na prévia.
@@ -1405,6 +1485,56 @@ export class PaginaPlano {
     });
   }
 
+  protected readonly cursosRecomendadosUnicos = computed<CursoRecomendadoUnico[]>(() => {
+    const plan = this.preview();
+    if (!plan) return [];
+    const nomeCompetencia = new Map(plan.missingSkills.map((s) => [s.id, s.name]));
+    const porCurso = new Map<number, CursoRecomendadoUnico>();
+    for (const c of plan.courses) {
+      const nomeSkill = nomeCompetencia.get(c.skillId);
+      const existente = porCurso.get(c.id);
+      if (existente) {
+        if (nomeSkill && !existente.skillNames.includes(nomeSkill)) {
+          existente.skillNames.push(nomeSkill);
+        }
+      } else {
+        porCurso.set(c.id, {
+          id: c.id,
+          title: c.title,
+          institution: c.institution,
+          durationMinutes: c.durationMinutes,
+          accessUrl: c.accessUrl,
+          certificateType: c.certificateType,
+          enrollmentDeadline: c.enrollmentDeadline,
+          enrollmentOpen: c.enrollmentOpen,
+          skillNames: nomeSkill ? [nomeSkill] : [],
+        });
+      }
+    }
+    return [...porCurso.values()];
+  });
+
+  protected readonly competenciasSemCursosAbertos = computed(() => {
+    const plan = this.preview();
+    if (!plan) return [];
+    const skillsComCurso = new Set(plan.courses.map((c) => c.skillId));
+    return plan.missingSkills.filter((s) => !skillsComCurso.has(s.id));
+  });
+
+  protected readonly competenciasComOfertaEncerradaEAlternativa = computed(() => {
+    const plan = this.preview();
+    if (!plan || !plan.skillsWithExpiredOffers?.length) return [];
+    const skillsComCurso = new Set(plan.courses.map((c) => c.skillId));
+    const encerradas = new Set(plan.skillsWithExpiredOffers);
+    return plan.missingSkills
+      .filter((s) => encerradas.has(s.id) && skillsComCurso.has(s.id))
+      .map((s) => s.name);
+  });
+
+  protected statusSalvoDoCurso(courseId: number): StatusCursoEstudo | null {
+    return this.planoEstudos()?.courses.find((c) => c.courseId === courseId)?.status ?? null;
+  }
+
   protected cursosDaCompetencia(plan: PreviaPlano, skillId: number) {
     return plan.courses.filter((course) => course.skillId === skillId);
   }
@@ -1465,9 +1595,35 @@ export class PaginaPlano {
       <section class="painel" aria-labelledby="titulo-busca-jooble">
         <h2 id="titulo-busca-jooble">Vagas da Jooble no Protagoniza</h2>
         <p>
-          Esta consulta utiliza o termo informado acima (ou a profissão salva no perfil) e exige
-          uma cidade ou região.
+          Esta consulta utiliza o termo informado acima (ou a profissão salva no perfil). Para vagas
+          remotas, a cidade ou região é opcional; nas demais modalidades, informe uma cidade ou
+          região.
         </p>
+        <div class="campos-busca">
+          <div class="campo">
+            <label for="modalidade-vagas">Modalidade de trabalho</label>
+            <select id="modalidade-vagas" [formControl]="modalidade">
+              <option value="TODAS">Todas</option>
+              <option value="REMOTO">Remoto</option>
+              <option value="HIBRIDO">Híbrido</option>
+              <option value="PRESENCIAL">Presencial</option>
+            </select>
+          </div>
+          <div class="campo">
+            <label for="ordenacao-vagas">Ordenar resultados desta página</label>
+            <select id="ordenacao-vagas" [formControl]="ordenacao">
+              <option value="RELEVANCIA">Relevância (padrão do provedor)</option>
+              <option value="RECENTES">Mais recentes primeiro</option>
+              <option value="ANTIGAS">Mais antigas primeiro</option>
+            </select>
+          </div>
+        </div>
+        @if (modalidadeAtual() !== 'TODAS') {
+          <p class="texto-suave">
+            O filtro de modalidade é aproximado por palavra-chave no provedor externo e pode incluir
+            resultados aproximados.
+          </p>
+        }
         <button id="buscar-vagas-jooble" type="button" [disabled]="pending()" (click)="buscar()">
           Buscar vagas da Jooble
         </button>
@@ -1481,7 +1637,7 @@ export class PaginaPlano {
             <h2>Provedor indisponível</h2>
           }
           <p role="alert">{{ error() }}</p>
-          @if (provedorIndisponivel() && ultimaLocalizacaoTentada()) {
+          @if (provedorIndisponivel() && podeTentarNovamente()) {
             <button type="button" class="secundario" [disabled]="pending()" (click)="tentarNovamente()">
               Tentar novamente
             </button>
@@ -1489,11 +1645,22 @@ export class PaginaPlano {
         </section>
       }
       @if (matches(); as items) {
+        <p class="aviso" role="status">
+          <strong>{{ reportedTotal() }}</strong>
+          {{ reportedTotal() === 1 ? 'vaga reportada' : 'vagas reportadas' }} pelo provedor ·
+          <strong>{{ vagasExibidas().length }}</strong>
+          {{ vagasExibidas().length === 1 ? 'exibida' : 'exibidas' }} nesta página.
+          @if (ordenacaoAtual() !== 'RELEVANCIA') {
+            <span class="texto-suave">
+              (Ordenação aplicada apenas à página atual, sem novas consultas ao provedor.)
+            </span>
+          }
+        </p>
         @if (items.length === 0) {
           <p class="painel">Nenhuma vaga disponível para esta consulta.</p>
         }
         <ul class="grade-cards">
-          @for (job of items; track job.listingUrl + $index) {
+          @for (job of vagasExibidas(); track job.listingUrl + $index) {
             <li class="painel">
               <h2>
                 <a [href]="job.listingUrl" target="_blank" rel="noopener noreferrer">{{ job.title }}</a>
@@ -1548,14 +1715,44 @@ export class PaginaOportunidades {
   protected readonly semProfissao = signal(false);
   protected readonly location = new FormControl('', {
     nonNullable: true,
-    validators: [Validators.required, Validators.maxLength(150)],
+    validators: [Validators.maxLength(150)],
+  });
+  protected readonly modalidade = new FormControl<ModalidadeVaga>('TODAS', { nonNullable: true });
+  protected readonly ordenacao = new FormControl<OrdenacaoVagas>('RELEVANCIA', {
+    nonNullable: true,
   });
   private readonly termoAtual = toSignal(this.termoPesquisa.valueChanges, { initialValue: '' });
   private readonly localAtual = toSignal(this.location.valueChanges, { initialValue: '' });
+  protected readonly modalidadeAtual = toSignal(this.modalidade.valueChanges, {
+    initialValue: 'TODAS' as ModalidadeVaga,
+  });
+  protected readonly ordenacaoAtual = toSignal(this.ordenacao.valueChanges, {
+    initialValue: 'RELEVANCIA' as OrdenacaoVagas,
+  });
   protected readonly buscasExternas = computed(() =>
     montarBuscasExternas(this.termoAtual(), this.localAtual()),
   );
   protected readonly matches = signal<Oportunidade[] | null>(null);
+  protected readonly reportedTotal = signal(0);
+  protected readonly vagasExibidas = computed(() => {
+    const lista = this.matches();
+    if (!lista) return [];
+    const ordem = this.ordenacaoAtual();
+    if (ordem === 'RELEVANCIA') return lista;
+    return lista
+      .map((item, indice) => ({ item, indice }))
+      .sort((a, b) => {
+        const dataA = a.item.publishedAt?.trim() ?? '';
+        const dataB = b.item.publishedAt?.trim() ?? '';
+        if (!dataA && !dataB) return a.indice - b.indice;
+        if (!dataA) return 1;
+        if (!dataB) return -1;
+        const cmp = dataA.localeCompare(dataB);
+        if (cmp === 0) return a.indice - b.indice;
+        return ordem === 'RECENTES' ? -cmp : cmp;
+      })
+      .map((x) => x.item);
+  });
   protected readonly pending = signal(false);
   protected readonly error = signal('');
   protected readonly provedorIndisponivel = signal(false);
@@ -1563,9 +1760,12 @@ export class PaginaOportunidades {
   protected readonly hasNext = signal(false);
   private localizacaoConsultada = '';
   private termoConsultado = '';
+  private modalidadeConsultada: ModalidadeVaga = 'TODAS';
   private profissaoDoPerfil = '';
-  protected readonly ultimaLocalizacaoTentada = signal('');
+  protected readonly podeTentarNovamente = signal(false);
+  private ultimaLocalizacaoTentada = '';
   private ultimoTermoTentado = '';
+  private ultimaModalidadeTentada: ModalidadeVaga = 'TODAS';
   private ultimaPaginaTentada = 1;
 
   constructor() {
@@ -1593,7 +1793,8 @@ export class PaginaOportunidades {
   protected buscar(): void {
     if (this.pending()) return;
     const location = this.location.value.trim();
-    if (this.location.invalid || !location) {
+    const modality = this.modalidade.value;
+    if (this.location.invalid || (!location && modality !== 'REMOTO')) {
       this.provedorIndisponivel.set(false);
       this.error.set('Informe a cidade ou região.');
       return;
@@ -1601,35 +1802,54 @@ export class PaginaOportunidades {
     this.matches.set(null);
     const termo = this.termoPesquisa.value.trim();
     const palavraChave = termo && termo !== this.profissaoDoPerfil ? termo : '';
-    this.consultar(location, 1, palavraChave);
+    this.consultar(location, 1, palavraChave, modality);
   }
 
   protected navegar(page: number): void {
-    this.consultar(this.localizacaoConsultada, page, this.termoConsultado);
+    this.consultar(
+      this.localizacaoConsultada,
+      page,
+      this.termoConsultado,
+      this.modalidadeConsultada,
+    );
   }
 
   protected tentarNovamente(): void {
-    if (this.pending() || !this.ultimaLocalizacaoTentada()) return;
-    this.consultar(this.ultimaLocalizacaoTentada(), this.ultimaPaginaTentada, this.ultimoTermoTentado);
+    if (this.pending() || !this.podeTentarNovamente()) return;
+    this.consultar(
+      this.ultimaLocalizacaoTentada,
+      this.ultimaPaginaTentada,
+      this.ultimoTermoTentado,
+      this.ultimaModalidadeTentada,
+    );
   }
 
-  private consultar(location: string, page: number, keywords: string): void {
-    this.ultimaLocalizacaoTentada.set(location);
+  private consultar(
+    location: string,
+    page: number,
+    keywords: string,
+    modality: ModalidadeVaga,
+  ): void {
+    this.ultimaLocalizacaoTentada = location;
     this.ultimoTermoTentado = keywords;
+    this.ultimaModalidadeTentada = modality;
     this.ultimaPaginaTentada = page;
+    this.podeTentarNovamente.set(Boolean(location) || modality === 'REMOTO');
     this.error.set('');
     this.provedorIndisponivel.set(false);
     this.pending.set(true);
     this.api
-      .buscarOportunidades(location, page, keywords)
+      .buscarOportunidades(location, page, keywords, modality)
       .pipe(
         takeUntilDestroyed(this.destruicao),
         finalize(() => this.pending.set(false)),
       )
       .subscribe({
-        next: ({ items, hasNext }) => {
+        next: ({ items, reportedTotal, hasNext }) => {
           this.localizacaoConsultada = location;
           this.termoConsultado = keywords;
+          this.modalidadeConsultada = modality;
+          this.reportedTotal.set(reportedTotal ?? items.length);
           this.matches.set(items);
           this.page.set(page);
           this.hasNext.set(hasNext);

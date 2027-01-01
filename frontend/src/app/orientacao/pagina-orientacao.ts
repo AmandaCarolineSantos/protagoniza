@@ -294,6 +294,16 @@ type EstadoSalvamento = 'ocioso' | 'salvando' | 'salvo' | 'erro';
                     Ver último resultado salvo
                   </button>
                 }
+                @if (respostas().size > 0) {
+                  <button
+                    class="secundario"
+                    type="button"
+                    (click)="solicitarReinicio()"
+                    [disabled]="calculando() || reiniciando()"
+                  >
+                    Refazer questionário
+                  </button>
+                }
                 <button
                   type="submit"
                   [disabled]="calculando() || reiniciando() || !respostas().has(pergunta.id)"
@@ -307,6 +317,34 @@ type EstadoSalvamento = 'ocioso' | 'salvando' | 'salvo' | 'erro';
                   }}
                 </button>
               </div>
+              @if (confirmandoReinicio()) {
+                <div
+                  class="confirmacao-reinicio"
+                  role="alertdialog"
+                  aria-labelledby="titulo-confirmar-reinicio-form"
+                  aria-describedby="desc-confirmar-reinicio-form"
+                >
+                  <h3 id="titulo-confirmar-reinicio-form">Refazer questionário?</h3>
+                  <p id="desc-confirmar-reinicio-form">
+                    Ao refazer o questionário, suas respostas e seu resultado atual serão
+                    substituídos. Se deseja apenas modificar algumas respostas, utilize a opção
+                    Revisar respostas.
+                  </p>
+                  <div class="acoes">
+                    <button
+                      class="secundario"
+                      type="button"
+                      (click)="cancelarReinicio()"
+                      [disabled]="reiniciando()"
+                    >
+                      Cancelar
+                    </button>
+                    <button type="button" (click)="confirmarReinicio()" [disabled]="reiniciando()">
+                      {{ reiniciando() ? 'Reiniciando…' : 'Refazer questionário' }}
+                    </button>
+                  </div>
+                </div>
+              }
             </form>
           }
         }
@@ -344,7 +382,7 @@ type EstadoSalvamento = 'ocioso' | 'salvando' | 'salvo' | 'erro';
                     {{ area.nome }}
                   </button>
                   <strong
-                    >{{ area.indice }}/100
+                    >Índice de afinidade: {{ area.indice }}/100
                     <span class="texto-suave">({{ area.pontos }} pontos)</span></strong
                   >
                 </div>
@@ -371,14 +409,16 @@ type EstadoSalvamento = 'ocioso' | 'salvando' | 'salvo' | 'erro';
                 </h3>
                 <p><strong>{{ primeiras.join(', ') }}</strong></p>
                 <p class="texto-suave">
-                  Selecione qualquer área acima para explorar as profissões disponíveis.
+                  Você pode explorar as profissões de qualquer uma das 8 áreas acima,
+                  independentemente do índice exibido.
                 </p>
               </section>
             }
           }
           <p class="aviso-resultado">
-            O índice (0 a 100) compara as áreas dentro deste questionário, entre o mínimo e o máximo
-            de pontos possíveis em cada uma. Serve apenas para explorar caminhos profissionais; não é
+            Seu índice de afinidade representa a relação entre suas respostas e as atividades de
+            cada área profissional. Uma pontuação menor não significa falta de capacidade ou
+            impossibilidade de seguir essa carreira. Este resultado não é uma nota escolar,
             probabilidade de sucesso nem diagnóstico psicológico.
           </p>
           <div class="acoes">
@@ -400,8 +440,17 @@ type EstadoSalvamento = 'ocioso' | 'salvando' | 'salvo' | 'erro';
             </button>
           </div>
           @if (confirmandoReinicio()) {
-            <div class="confirmacao-reinicio" role="region" aria-label="Confirmação para reiniciar">
-              <p>Deseja iniciar um novo questionário? Suas respostas atuais serão substituídas.</p>
+            <div
+              class="confirmacao-reinicio"
+              role="alertdialog"
+              aria-labelledby="titulo-confirmar-reinicio"
+              aria-describedby="desc-confirmar-reinicio"
+            >
+              <h3 id="titulo-confirmar-reinicio">Refazer questionário?</h3>
+              <p id="desc-confirmar-reinicio">
+                Ao refazer o questionário, suas respostas e seu resultado atual serão substituídos.
+                Se deseja apenas modificar algumas respostas, utilize a opção Revisar respostas.
+              </p>
               <div class="acoes">
                 <button
                   class="secundario"
@@ -412,7 +461,7 @@ type EstadoSalvamento = 'ocioso' | 'salvando' | 'salvo' | 'erro';
                   Cancelar
                 </button>
                 <button type="button" (click)="confirmarReinicio()" [disabled]="reiniciando()">
-                  {{ reiniciando() ? 'Reiniciando…' : 'Confirmar reinício' }}
+                  {{ reiniciando() ? 'Reiniciando…' : 'Refazer questionário' }}
                 </button>
               </div>
             </div>

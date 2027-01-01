@@ -215,16 +215,36 @@ type AbaCurriculo = 'dados' | 'formacao' | 'visualizar';
 
       @if (aba() === 'formacao') {
         <div class="empilhado">
+          <p class="aviso" role="note">
+            Todas as seções desta etapa são opcionais. Seções que permanecerem vazias não aparecem
+            no currículo exportado em PDF.
+          </p>
           <section class="painel">
             <h2>Formação acadêmica</h2>
+            <p class="texto-suave">
+              Informe sua escolaridade, cursos técnicos, graduação ou pós-graduação, incluindo
+              formações em andamento.
+            </p>
             <div class="grade-campos-exp">
               <div>
                 <label for="edu-inst">Instituição</label>
-                <input id="edu-inst" type="text" maxlength="150" [(ngModel)]="novaFormacao.institution" />
+                <input
+                  id="edu-inst"
+                  type="text"
+                  maxlength="150"
+                  placeholder="Ex.: Instituto Federal, Universidade Estadual"
+                  [(ngModel)]="novaFormacao.institution"
+                />
               </div>
               <div>
                 <label for="edu-course">Curso</label>
-                <input id="edu-course" type="text" maxlength="150" [(ngModel)]="novaFormacao.course" />
+                <input
+                  id="edu-course"
+                  type="text"
+                  maxlength="150"
+                  placeholder="Ex.: Técnico em Administração, Análise de Sistemas"
+                  [(ngModel)]="novaFormacao.course"
+                />
               </div>
               <div>
                 <label for="edu-level">Nível</label>
@@ -259,7 +279,10 @@ type AbaCurriculo = 'dados' | 'formacao' | 'visualizar';
               Adicionar formação
             </button>
             @if (atual.educations.length === 0) {
-              <p class="texto-suave">Nenhuma formação cadastrada.</p>
+              <p class="texto-suave">
+                Nenhuma formação cadastrada. Se preferir, você pode pular esta seção — ela só
+                aparece no PDF se você adicionar ao menos um item.
+              </p>
             } @else {
               <ul class="lista-simples">
                 @for (item of atual.educations; track item.id) {
@@ -275,17 +298,30 @@ type AbaCurriculo = 'dados' | 'formacao' | 'visualizar';
           <section class="painel">
             <h2>Cursos e certificações pessoais</h2>
             <p class="texto-suave">
-              Informe apenas cursos e certificações que você concluiu. Cursos recomendados no
-              catálogo do Protagoniza não são adicionados automaticamente.
+              Adicione cursos que você já concluiu. Se concluiu um curso pelo seu plano de estudos,
+              também poderá incluí-lo no currículo. Cursos recomendados no catálogo não são
+              adicionados automaticamente.
             </p>
             <div class="grade-campos-exp">
               <div>
                 <label for="cert-name">Nome do curso ou certificação</label>
-                <input id="cert-name" type="text" maxlength="180" [(ngModel)]="novaCertificacao.name" />
+                <input
+                  id="cert-name"
+                  type="text"
+                  maxlength="180"
+                  placeholder="Ex.: Excel Básico, Fundamentos de Python"
+                  [(ngModel)]="novaCertificacao.name"
+                />
               </div>
               <div>
                 <label for="cert-inst">Instituição (opcional)</label>
-                <input id="cert-inst" type="text" maxlength="150" [(ngModel)]="novaCertificacao.institution" />
+                <input
+                  id="cert-inst"
+                  type="text"
+                  maxlength="150"
+                  placeholder="Ex.: Fundação Bradesco, EV.G, IFRS"
+                  [(ngModel)]="novaCertificacao.institution"
+                />
               </div>
               <div>
                 <label for="cert-hours">Carga horária em horas (opcional)</label>
@@ -304,7 +340,10 @@ type AbaCurriculo = 'dados' | 'formacao' | 'visualizar';
               Adicionar certificação
             </button>
             @if (atual.certifications.length === 0) {
-              <p class="texto-suave">Nenhuma certificação pessoal cadastrada.</p>
+              <p class="texto-suave">
+                Nenhuma certificação pessoal cadastrada. Esta seção é opcional e só aparece no PDF
+                quando preenchida.
+              </p>
             } @else {
               <ul class="lista-simples">
                 @for (item of atual.certifications; track item.id) {
@@ -323,10 +362,19 @@ type AbaCurriculo = 'dados' | 'formacao' | 'visualizar';
 
           <section class="painel">
             <h2>Idiomas</h2>
+            <p class="texto-suave">
+              Informe os idiomas que você conhece e o nível que melhor representa seu conhecimento.
+            </p>
             <div class="grade-campos-exp">
               <div>
                 <label for="lang-name">Idioma</label>
-                <input id="lang-name" type="text" maxlength="80" [(ngModel)]="novoIdioma.language" placeholder="Ex.: Inglês" />
+                <input
+                  id="lang-name"
+                  type="text"
+                  maxlength="80"
+                  [(ngModel)]="novoIdioma.language"
+                  placeholder="Ex.: Inglês, Espanhol, Libras"
+                />
               </div>
               <div>
                 <label for="lang-level">Nível informado</label>
@@ -343,7 +391,10 @@ type AbaCurriculo = 'dados' | 'formacao' | 'visualizar';
               Adicionar idioma
             </button>
             @if (atual.languages.length === 0) {
-              <p class="texto-suave">Nenhum idioma cadastrado.</p>
+              <p class="texto-suave">
+                Nenhum idioma cadastrado. Esta seção é opcional e não aparece no PDF se permanecer
+                vazia.
+              </p>
             } @else {
               <ul class="lista-simples">
                 @for (item of atual.languages; track item.id) {

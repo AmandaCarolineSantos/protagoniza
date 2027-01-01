@@ -288,7 +288,36 @@ class TesteHttpAcompanhamentoEstudos {
                         .param("query", "logica")
                         .header(HttpHeaders.AUTHORIZATION, "Bearer " + token))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.total").value(org.hamcrest.Matchers.greaterThan(0)));
+                .andExpect(jsonPath("$.total").value(org.hamcrest.Matchers.greaterThan(0)))
+                .andExpect(jsonPath("$.institutionCount").value(org.hamcrest.Matchers.greaterThan(0)));
+
+        // Precisao por token: Java nao deve retornar cursos exclusivamente de JavaScript; SQL nao deve retornar NoSQL
+        MvcResult javaRes = mvc.perform(get("/api/v1/courses")
+                        .param("query", "Java")
+                        .header(HttpHeaders.AUTHORIZATION, "Bearer " + token))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.total").value(org.hamcrest.Matchers.greaterThan(0)))
+                .andReturn();
+        JsonNode javaItems = json.readTree(javaRes.getResponse().getContentAsString()).get("items");
+        for (JsonNode item : javaItems) {
+            String combinado = (item.get("title").asText() + " " + item.get("description").asText() + " " + item.get("skillNames").toString()).toLowerCase();
+            assertThat(combinado).containsPattern("(^|[^a-z0-9_+#.])java($|[^a-z0-9_+#.])");
+        }
+
+        // Filtro por 1 instituicao retorna institutionCount = 1
+        mvc.perform(get("/api/v1/courses")
+                        .param("institution", "Curso em Vídeo")
+                        .header(HttpHeaders.AUTHORIZATION, "Bearer " + token))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.institutionCount").value(1));
+
+        // Filtro sem resultados retorna total = 0 e institutionCount = 0
+        mvc.perform(get("/api/v1/courses")
+                        .param("query", "tecnologiainexistente999")
+                        .header(HttpHeaders.AUTHORIZATION, "Bearer " + token))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.total").value(0))
+                .andExpect(jsonPath("$.institutionCount").value(0));
     }
 
     @Test

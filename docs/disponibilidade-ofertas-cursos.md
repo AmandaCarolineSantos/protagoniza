@@ -13,7 +13,7 @@ O backend utiliza `ConfiguracaoRelogioCursos` (`Clock.system(ZoneId.of("America/
 - **Último dia de inscrição:** uma oferta com `enrollment_deadline = 2026-12-31` permanece disponível durante **todo** o dia `31/12/2026` no fuso de Brasília (`America/Sao_Paulo`) e deixa de aparecer nas recomendações a partir de `00:00:00` de `01/01/2027` (`03:00:00 UTC`).
 - **Aba Cursos gratuitos (`/cursos`):**
   - Exibe por padrão **somente ofertas disponíveis** (`availableOnly=true`).
-  - Mostra a **contagem dinâmica real** (`total`) das ofertas encontradas e a quantidade de instituições com ofertas abertas no momento (`GET /api/v1/courses/institutions?availableOnly=true`).
+  - Mostra a **contagem dinâmica real** (`total` e `institutionCount`) das ofertas e instituições distintas encontradas para todos os filtros ativos (`query`, competência, instituição, certificado gratuito e disponibilidade).
   - Permite alternar voluntariamente para *"Todas as ofertas (inclui encerradas)"* (`availableOnly=false`) para consulta histórica, mantendo filtros combinados por competência, instituição e certificado gratuito.
 - **Meu plano (`/plano`) e Minhas metas (`/metas`):**
   - **Nunca** exclui cursos encerrados do banco de dados nem metas/progresso das usuárias.

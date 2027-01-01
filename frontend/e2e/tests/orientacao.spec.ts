@@ -56,8 +56,10 @@ test.describe('Orientação profissional — 24 perguntas, persistência, revis�
 
     await po.responderTodasEConcluir((i) => i % 4);
 
-    // Aviso de que não é diagnóstico psicológico
-    await expect(page.getByText(/não é probabilidade de sucesso nem diagnóstico psicológico/i)).toBeVisible();
+    // Aviso de que não é nota escolar, probabilidade de sucesso nem diagnóstico psicológico
+    await expect(
+      page.getByText(/não é uma nota escolar, probabilidade de sucesso nem diagnóstico psicológico/i),
+    ).toBeVisible();
 
     // 8 áreas exibidas
     const itensAreas = page.locator('.lista-afinidades li');
@@ -127,11 +129,14 @@ test.describe('Orientação profissional — 24 perguntas, persistência, revis�
 
     // Reiniciar: cancelar primeiro, depois confirmar
     await page.getByRole('button', { name: 'Refazer questionário' }).click();
-    await page.getByRole('button', { name: 'Cancelar' }).click();
+    const dialogo = page.getByRole('alertdialog');
+    await expect(dialogo).toBeVisible();
+    await expect(dialogo).toContainText('Refazer questionário?');
+    await dialogo.getByRole('button', { name: 'Cancelar' }).click();
     await expect(page.getByRole('heading', { name: 'Suas afinidades profissionais' })).toBeVisible();
 
     await page.getByRole('button', { name: 'Refazer questionário' }).click();
-    await page.getByRole('button', { name: 'Confirmar reinício' }).click();
+    await page.getByRole('alertdialog').getByRole('button', { name: 'Refazer questionário' }).click();
     await expect(page.getByText('Pergunta 1 de 24')).toBeVisible();
     await expect(page.getByText(/0 de 24 respondidas/)).toBeVisible();
   });

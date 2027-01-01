@@ -3,9 +3,12 @@ package br.com.protagoniza.oportunidade;
 import java.net.URI;
 import java.net.SocketTimeoutException;
 import java.net.http.HttpTimeoutException;
+import java.util.ArrayList;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Locale;
 import java.util.Objects;
+import java.util.Set;
 
 import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
 import com.fasterxml.jackson.annotation.JsonProperty;
@@ -57,11 +60,86 @@ final class FonteVagasJooble implements FonteVagas {
         if (response == null || response.jobs() == null || response.totalCount() == null || response.totalCount() < 0) {
             throw new ResponseStatusException(HttpStatus.BAD_GATEWAY, "O provedor retornou uma resposta incompleta");
         }
-        return new ResultadosBuscaVagas(response.totalCount(), response.jobs().stream()
-                .filter(Objects::nonNull)
-                .map(this::converterVaga)
-                .filter(Objects::nonNull)
-                .toList(), (long) page * TAMANHO_PAGINA < response.totalCount());
+        List<OportunidadeProfissional> vagasDeduplicadas = deduplicarVagas(response.jobs());
+        return new ResultadosBuscaVagas(response.totalCount(), vagasDeduplicadas,
+                (long) page * TAMANHO_PAGINA < response.totalCount());
+    }
+
+    /**
+     * Remove duplicidades evidentes na mesma página preservando a ordem original, sem alterar reportedTotal.
+     * Prioriza: (1) identificador do provedor, (2) URL canônica, (3) combinação normalizada de
+     * título + empresa + localização + descrição + data de publicação (preservando vagas distintas
+     * que compartilham título/empresa/localização mas diferem em publicação, descrição ou ID).
+     */
+    List<OportunidadeProfissional> deduplicarVagas(List<VagaJooble> jobs) {
+        List<OportunidadeProfissional> resultado = new ArrayList<>();
+        Set<String> idsVistos = new HashSet<>();
+        Set<String> urlsVistas = new HashSet<>();
+        Set<String> assinaturasVistas = new HashSet<>();
+
+        for (VagaJooble job : jobs) {
+            if (job == null) {
+                continue;
+            }
+            OportunidadeProfissional convertida = converterVaga(job);
+            if (convertida == null) {
+                continue;
+            }
+            String idProvedor = limparOpcional(job.id());
+            if (idProvedor != null && !idsVistos.add(idProvedor)) {
+                continue;
+            }
+            String urlCanonica = canonicalizarUrl(convertida.listingUrl());
+            if (urlCanonica != null && !urlsVistas.add(urlCanonica)) {
+                continue;
+            }
+            // Fallback por assinatura completa somente quando o provedor não forneceu ID
+            if (idProvedor == null && convertida.description() != null) {
+                String assinatura = chaveNormalizada(convertida);
+                if (!assinaturasVistas.add(assinatura)) {
+                    continue;
+                }
+            }
+            resultado.add(convertida);
+        }
+        return List.copyOf(resultado);
+    }
+
+    private static String canonicalizarUrl(URI uri) {
+        if (uri == null) {
+            return null;
+        }
+        String host = uri.getHost() == null ? "" : uri.getHost().toLowerCase(Locale.ROOT);
+        String path = uri.getPath() == null ? "" : uri.getPath();
+        String query = uri.getQuery();
+        String queryLimpa = "";
+        if (query != null && !query.isBlank()) {
+            List<String> partes = new ArrayList<>();
+            for (String par : query.split("&")) {
+                String chave = par.contains("=") ? par.substring(0, par.indexOf('=')) : par;
+                if (!chave.toLowerCase(Locale.ROOT).startsWith("utm_")) {
+                    partes.add(par);
+                }
+            }
+            queryLimpa = String.join("&", partes);
+        }
+        return host + path + (queryLimpa.isEmpty() ? "" : "?" + queryLimpa);
+    }
+
+    private static String chaveNormalizada(OportunidadeProfissional vaga) {
+        return String.join("|",
+                normTexto(vaga.title()),
+                normTexto(vaga.company()),
+                normTexto(vaga.location()),
+                normTexto(vaga.description()),
+                normTexto(vaga.publishedAt()));
+    }
+
+    private static String normTexto(String valor) {
+        if (valor == null) {
+            return "";
+        }
+        return valor.strip().toLowerCase(Locale.ROOT).replaceAll("\\s+", " ");
     }
 
     private OportunidadeProfissional converterVaga(VagaJooble job) {
@@ -132,7 +210,7 @@ final class FonteVagasJooble implements FonteVagas {
     }
 
     @JsonIgnoreProperties(ignoreUnknown = true)
-    record VagaJooble(String title, String company, String location, String source, String link, String snippet,
-                      String salary, String updated) {
+    record VagaJooble(String id, String title, String company, String location, String source, String link,
+                      String snippet, String salary, String updated) {
     }
 }

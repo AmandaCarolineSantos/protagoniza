@@ -120,4 +120,74 @@ test.describe('Oportunidades de emprego — portais externos e cenários Jooble'
     await page.getByRole('button', { name: 'Buscar vagas da Jooble' }).click();
     await expect(page.getByRole('alert')).toContainText(/Limite de consultas/i);
   });
+
+  test('[MOCK] permite busca remota sem cidade, exibe total reportado e ordena página atual localmente', async ({
+    page,
+    contaAutenticada,
+  }) => {
+    void contaAutenticada;
+    await page.goto('/oportunidades');
+
+    let chamadas = 0;
+    await page.route('**/api/v1/opportunities**', async (route) => {
+      chamadas++;
+      expect(route.request().url()).toContain('modality=REMOTO');
+      await route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify({
+          items: [
+            {
+              title: 'Vaga sem data',
+              company: 'Empresa A',
+              location: 'Remoto',
+              listingUrl: 'https://br.jooble.org/desc/sem-data',
+              publishedAt: null,
+            },
+            {
+              title: 'Vaga antiga',
+              company: 'Empresa B',
+              location: 'Remoto',
+              listingUrl: 'https://br.jooble.org/desc/antiga',
+              publishedAt: '2026-10-15',
+            },
+            {
+              title: 'Vaga recente',
+              company: 'Empresa C',
+              location: 'Remoto',
+              listingUrl: 'https://br.jooble.org/desc/recente',
+              publishedAt: '2026-12-30',
+            },
+          ],
+          reportedTotal: 58,
+          hasNext: true,
+        }),
+      });
+    });
+
+    await page.getByLabel('Modalidade de trabalho').selectOption('REMOTO');
+    await page.getByRole('button', { name: 'Buscar vagas da Jooble' }).click();
+
+    await expect(page.getByText(/58 vagas reportadas pelo provedor · 3 exibidas nesta página\./)).toBeVisible();
+    await expect(page.locator('.grade-cards h2 a')).toHaveText([
+      'Vaga sem data',
+      'Vaga antiga',
+      'Vaga recente',
+    ]);
+
+    await page.getByLabel('Ordenar resultados desta página').selectOption('RECENTES');
+    await expect(page.locator('.grade-cards h2 a')).toHaveText([
+      'Vaga recente',
+      'Vaga antiga',
+      'Vaga sem data',
+    ]);
+
+    await page.getByLabel('Ordenar resultados desta página').selectOption('ANTIGAS');
+    await expect(page.locator('.grade-cards h2 a')).toHaveText([
+      'Vaga antiga',
+      'Vaga recente',
+      'Vaga sem data',
+    ]);
+    expect(chamadas).toBe(1);
+  });
 });

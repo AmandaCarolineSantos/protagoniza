@@ -23,7 +23,7 @@ Todas as tabelas são eliminadas automaticamente na exclusão transacional da co
 2. **Moderno (`MODERNO`):** barra superior e títulos na identidade roxa do Protagoniza (`#6D28D9`) com divisões claras.
 3. **Primeiro emprego (`PRIMEIRO_EMPREGO`):** destaque suave no cabeçalho (`#F5F3FF`), priorizando objetivo, formação, competências, cursos e projetos sem exigir experiência anterior.
 
-Todos os modelos ocultam automaticamente seções vazias e paginam conteúdo longo em A4 sem cortes de linha.
+Todos os modelos ocultam automaticamente seções vazias e paginam conteúdo longo em A4 sem cortes de linha. A folha de pré-visualização (`.previa-a4`) mantém fundo branco (`#FFFFFF`) e tipografia escura de alto contraste isolada das variáveis CSS do tema escuro, assegurando fidelidade visual ao PDF exportado nos temas claro, escuro e automático. Na etapa **2. Formação, cursos e idiomas**, orientações curtas e exemplos discretos esclarecem que as seções são opcionais e omitidas automaticamente do PDF quando não preenchidas.
 
 ## 4. Comparação técnica da estratégia de exportação em PDF
 

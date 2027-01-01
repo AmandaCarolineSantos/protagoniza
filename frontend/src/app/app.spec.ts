@@ -605,7 +605,7 @@ describe('Rotas e sessão', () => {
     pagina.detectChanges();
     const texto = elemento.querySelector('article')?.textContent ?? '';
     expect(elemento.textContent).toContain(
-      '1 oferta(s) cadastrada(s) (incluindo encerradas) em 3 instituição(ões).',
+      '1 oferta cadastrada (incluindo encerradas) em 3 instituições.',
     );
     expect(texto).toContain('Curso gratuito');
     expect(texto).toContain('Não oferece certificado');
@@ -668,6 +668,9 @@ describe('Rotas e sessão', () => {
     });
     pagina.detectChanges();
     const vagas = elemento.querySelectorAll('.grade-cards li');
+    expect(elemento.textContent).toContain(
+      '21 vagas reportadas pelo provedor · 2 exibidas nesta página.',
+    );
     expect(vagas[0].textContent).toContain('3000 - 4000 BRL');
     expect(vagas[1].textContent).not.toContain('Remuneração:');
     Array.from(elemento.querySelectorAll('button')).find((botao) => botao.textContent?.trim() === 'Próxima')!.click();
@@ -681,6 +684,63 @@ describe('Rotas e sessão', () => {
     expect(elemento.querySelector('[role=alert]')?.textContent).toContain('está indisponível');
     expect(elemento.querySelector('.grade-cards a')?.textContent).toContain('Vaga de teste');
     expect(links().map((link) => link.href)).toEqual(enderecos);
+  });
+
+  it('permite busca remota sem cidade e ordena vagas localmente sem novas consultas', () => {
+    const http = TestBed.inject(HttpTestingController);
+    const pagina = TestBed.createComponent(PaginaOportunidades);
+    pagina.detectChanges();
+    http.expectOne('/api/v1/profile/me').flush({});
+    pagina.detectChanges();
+
+    const elemento: HTMLElement = pagina.nativeElement;
+    const selectModalidade = elemento.querySelector<HTMLSelectElement>('#modalidade-vagas')!;
+    selectModalidade.value = 'REMOTO';
+    selectModalidade.dispatchEvent(new Event('change'));
+    pagina.detectChanges();
+
+    expect(elemento.textContent).toContain('aproximado por palavra-chave');
+    elemento.querySelector<HTMLButtonElement>('#buscar-vagas-jooble')!.click();
+    http.expectOne('/api/v1/opportunities?page=1&modality=REMOTO').flush({
+      items: [
+        {
+          title: 'Vaga sem data',
+          listingUrl: 'https://br.jooble.org/jdp/sem-data',
+          publishedAt: null,
+        },
+        {
+          title: 'Vaga antiga',
+          listingUrl: 'https://br.jooble.org/jdp/antiga',
+          publishedAt: '2026-11-01',
+        },
+        {
+          title: 'Vaga recente',
+          listingUrl: 'https://br.jooble.org/jdp/recente',
+          publishedAt: '2026-12-30',
+        },
+      ],
+      reportedTotal: 42,
+      hasNext: true,
+    });
+    pagina.detectChanges();
+
+    expect(elemento.textContent).toContain(
+      '42 vagas reportadas pelo provedor · 3 exibidas nesta página.',
+    );
+    const titulos = () =>
+      Array.from(elemento.querySelectorAll('.grade-cards h2 a')).map((a) => a.textContent?.trim());
+    expect(titulos()).toEqual(['Vaga sem data', 'Vaga antiga', 'Vaga recente']);
+
+    const selectOrdem = elemento.querySelector<HTMLSelectElement>('#ordenacao-vagas')!;
+    selectOrdem.value = 'RECENTES';
+    selectOrdem.dispatchEvent(new Event('change'));
+    pagina.detectChanges();
+    expect(titulos()).toEqual(['Vaga recente', 'Vaga antiga', 'Vaga sem data']);
+
+    selectOrdem.value = 'ANTIGAS';
+    selectOrdem.dispatchEvent(new Event('change'));
+    pagina.detectChanges();
+    expect(titulos()).toEqual(['Vaga antiga', 'Vaga recente', 'Vaga sem data']);
   });
 
   it('exibe o estado de busca vazia sem apresentar erro ou vagas simuladas', () => {

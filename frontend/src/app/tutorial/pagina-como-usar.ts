@@ -97,7 +97,7 @@ const PASSOS: PassoTutorial[] = [
     titulo: 'Como interpretar os resultados de afinidade',
     icone: 'orientacao',
     resumo:
-      'Ao concluir, você vê sua pontuação de 0 a 100 nas 8 áreas profissionais. Esse índice serve para ajudar você a explorar caminhos (não é diagnóstico psicológico). Clique em qualquer área para ver as 10 profissões ligadas a ela.',
+      'Ao concluir, você vê seu Índice de afinidade de 0 a 100 nas 8 áreas profissionais. Esse índice serve para apoiar sua exploração (não é nota escolar, probabilidade de sucesso nem diagnóstico psicológico). Clique em qualquer área para ver as 10 profissões ligadas a ela.',
     exemplo: 'Exemplo: se Administração e Tecnologia aparecerem no topo, você pode comparar profissões das duas áreas antes de escolher.',
     rota: '/orientacao',
     rotuloBotao: 'Ver minhas afinidades',
@@ -156,7 +156,7 @@ const PASSOS: PassoTutorial[] = [
     titulo: 'Como salvar o plano de estudos e acompanhar cursos',
     icone: 'plano',
     resumo:
-      'Em Meu plano de desenvolvimento, veja as 5 competências principais da sua profissão desejada, marque os cursos gratuitos que quer estudar e clique em Salvar meu plano de estudos. Depois, atualize o status de cada curso (Não iniciado, Em andamento ou Concluído) e, ao concluir, escolha se deseja registrá-lo no seu currículo após revisar os dados.',
+      'Em Meu plano de desenvolvimento, veja as 5 competências principais da sua profissão desejada e os cursos recomendados agrupados sem repetição (cada curso mostra todas as competências que atende). Marque os cursos que quer estudar e clique em Salvar meu plano de estudos. Depois, atualize o status de cada curso (Não iniciado, Em andamento ou Concluído) e, ao concluir, escolha se deseja registrá-lo no seu currículo após revisar os dados.',
     exemplo: 'Exemplo: salve 2 cursos no plano, altere um para Em andamento e acompanhe as horas concluídas e as semanas restantes também na Visão geral.',
     rota: '/plano',
     rotuloBotao: 'Abrir meu plano',
@@ -169,7 +169,7 @@ const PASSOS: PassoTutorial[] = [
     titulo: 'Como pesquisar, filtrar e adicionar cursos gratuitos',
     icone: 'curso',
     resumo:
-      'Em Cursos gratuitos, pesquise por nome do curso, palavra-chave ou tecnologia em todo o catálogo, combine filtros por competência, instituição, certificado e inscrições abertas, e clique em Adicionar ao meu plano diretamente no card.',
+      'Em Cursos gratuitos, pesquise por nome do curso, palavra-chave ou tecnologia em todo o catálogo, combine filtros por competência, instituição, certificado e inscrições abertas, e adicione ou remova cursos do seu plano diretamente no card.',
     exemplo: 'Exemplo: busque "Python" ou "Excel", clique em Adicionar ao meu plano e acompanhe o curso tanto no catálogo quanto em Meu plano de desenvolvimento.',
     rota: '/cursos',
     rotuloBotao: 'Explorar cursos gratuitos',
@@ -193,7 +193,7 @@ const PASSOS: PassoTutorial[] = [
     titulo: 'Como buscar oportunidades de emprego',
     icone: 'trabalho',
     resumo:
-      'Em Oportunidades de emprego, pesquise vagas reais pela integração com a Jooble informando sua cidade ou região, ou abra buscas prontas no Indeed, LinkedIn e Jooble em nova aba.',
+      'Em Oportunidades de emprego, pesquise vagas reais pela integração com a Jooble escolhendo a modalidade (Todas, Remoto, Híbrido ou Presencial — em Remoto, a cidade é opcional), ordene os resultados da página atual por relevância ou data, ou abra buscas prontas no Indeed, LinkedIn e Jooble em nova aba.',
     exemplo: 'Exemplo: digite "Recife" ou "São Paulo" e clique em Buscar vagas para ver vagas atualizadas com link direto para candidatura.',
     rota: '/oportunidades',
     rotuloBotao: 'Buscar oportunidades',

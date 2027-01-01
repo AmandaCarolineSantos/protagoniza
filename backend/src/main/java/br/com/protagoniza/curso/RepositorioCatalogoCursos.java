@@ -4,6 +4,7 @@ import java.text.Normalizer;
 import java.time.LocalDate;
 import java.util.List;
 import java.util.Locale;
+import java.util.regex.Pattern;
 
 import br.com.protagoniza.curso.ControladorCatalogoCursos.ResumoCurso;
 import org.springframework.jdbc.core.simple.JdbcClient;
@@ -13,6 +14,7 @@ import org.springframework.stereotype.Repository;
 class RepositorioCatalogoCursos {
     private static final String ACENTOS_ORIGEM = "áàâãäéèêëíìîïóòôõöúùûüçñ";
     private static final String ACENTOS_DESTINO = "aaaaaeeeeiiiiooooouuuucn";
+    private static final Pattern CARACTERES_REGEX = Pattern.compile("([\\\\.^$|?*+()\\[\\]{}])");
 
     private final JdbcClient jdbc;
 
@@ -29,6 +31,26 @@ class RepositorioCatalogoCursos {
                              boolean availableOnly, String queryTerm, int page, LocalDate hoje) {
         String termoNormalizado = normalizarTermo(queryTerm);
         String where = construirFiltro(skillId, institution, freeCertificateOnly, availableOnly, termoNormalizado);
+        String ordemRelevancia = termoNormalizado == null
+                ? ""
+                : """
+                  CASE
+                      WHEN %s THEN 0
+                      WHEN EXISTS (
+                          SELECT 1 FROM course_skills cs JOIN skills s ON s.id = cs.skill_id
+                          WHERE cs.course_id = course.id AND %s
+                      ) THEN 1
+                      WHEN EXISTS (
+                          SELECT 1 FROM course_skills cs JOIN skill_synonyms syn ON syn.skill_id = cs.skill_id
+                          WHERE cs.course_id = course.id AND %s
+                      ) THEN 2
+                      ELSE 3
+                  END,
+                  """.formatted(
+                        expressaoBusca("course.title"),
+                        expressaoBusca("s.name"),
+                        expressaoBusca("syn.name")
+                );
         String consulta = """
                 SELECT id, title, institution, description, duration_minutes, access_url, certificate_type,
                        enrollment_deadline, language, last_verified_at,
@@ -36,8 +58,8 @@ class RepositorioCatalogoCursos {
                        ARRAY(SELECT skill.name::text FROM course_skills link JOIN skills skill ON skill.id = link.skill_id
                              WHERE link.course_id = course.id ORDER BY skill.name, skill.id) AS skill_names
                 FROM courses course
-                """ + " " + where + """
-                 ORDER BY enrollment_open DESC,
+                """ + " " + where + "\nORDER BY " + ordemRelevancia + """
+                          enrollment_open DESC,
                           CASE course.certificate_type WHEN 'GRATUITO' THEN 0 WHEN 'NAO_INFORMADO' THEN 1
                                WHEN 'NAO_OFERECE' THEN 2 ELSE 3 END,
                           title, id
@@ -66,6 +88,16 @@ class RepositorioCatalogoCursos {
                 boolean availableOnly, String queryTerm, LocalDate hoje) {
         String termoNormalizado = normalizarTermo(queryTerm);
         String consulta = "SELECT COUNT(*) FROM courses course "
+                + construirFiltro(skillId, institution, freeCertificateOnly, availableOnly, termoNormalizado);
+        JdbcClient.StatementSpec query = vincularFiltros(jdbc.sql(consulta).param("hoje", hoje),
+                skillId, institution, termoNormalizado);
+        return query.query(Long.class).single();
+    }
+
+    long contarInstituicoes(Long skillId, String institution, boolean freeCertificateOnly,
+                            boolean availableOnly, String queryTerm, LocalDate hoje) {
+        String termoNormalizado = normalizarTermo(queryTerm);
+        String consulta = "SELECT COUNT(DISTINCT course.institution) FROM courses course "
                 + construirFiltro(skillId, institution, freeCertificateOnly, availableOnly, termoNormalizado);
         JdbcClient.StatementSpec query = vincularFiltros(jdbc.sql(consulta).param("hoje", hoje),
                 skillId, institution, termoNormalizado);
@@ -102,32 +134,40 @@ class RepositorioCatalogoCursos {
         if (termoNormalizado != null) {
             where.append("""
                      AND (
-                        translate(lower(course.title), '%s', '%s') LIKE :termo ESCAPE '\\'
-                        OR translate(lower(course.institution), '%s', '%s') LIKE :termo ESCAPE '\\'
-                        OR translate(lower(course.description), '%s', '%s') LIKE :termo ESCAPE '\\'
+                        %s
+                        OR %s
+                        OR %s
                         OR EXISTS (
                             SELECT 1
                             FROM course_skills cs
                             JOIN skills s ON s.id = cs.skill_id
                             WHERE cs.course_id = course.id
-                              AND translate(lower(s.name), '%s', '%s') LIKE :termo ESCAPE '\\'
+                              AND %s
                         )
                         OR EXISTS (
                             SELECT 1
                             FROM course_skills cs
                             JOIN skill_synonyms syn ON syn.skill_id = cs.skill_id
                             WHERE cs.course_id = course.id
-                              AND translate(lower(syn.name), '%s', '%s') LIKE :termo ESCAPE '\\'
+                              AND %s
                         )
                     )""".formatted(
-                    ACENTOS_ORIGEM, ACENTOS_DESTINO,
-                    ACENTOS_ORIGEM, ACENTOS_DESTINO,
-                    ACENTOS_ORIGEM, ACENTOS_DESTINO,
-                    ACENTOS_ORIGEM, ACENTOS_DESTINO,
-                    ACENTOS_ORIGEM, ACENTOS_DESTINO
+                    expressaoBusca("course.title"),
+                    expressaoBusca("course.institution"),
+                    expressaoBusca("course.description"),
+                    expressaoBusca("s.name"),
+                    expressaoBusca("syn.name")
             ));
         }
         return where.toString();
+    }
+
+    /**
+     * Correspondência por fronteira de token preservando caracteres de tecnologia (+, #, .).
+     * Evita falsos positivos como Java -> JavaScript, C -> C++/C#/Excel, SQL -> NoSQL, .NET -> Internet.
+     */
+    private static String expressaoBusca(String coluna) {
+        return "translate(lower(" + coluna + "), '" + ACENTOS_ORIGEM + "', '" + ACENTOS_DESTINO + "') ~ :termoRegex";
     }
 
     private static JdbcClient.StatementSpec vincularFiltros(JdbcClient.StatementSpec query, Long skillId,
@@ -139,11 +179,10 @@ class RepositorioCatalogoCursos {
             query = query.param("institution", institution);
         }
         if (termoNormalizado != null) {
-            String escapado = termoNormalizado
-                    .replace("\\", "\\\\")
-                    .replace("%", "\\%")
-                    .replace("_", "\\_");
-            query = query.param("termo", "%" + escapado + "%");
+            String escapado = CARACTERES_REGEX.matcher(termoNormalizado).replaceAll("\\\\$1")
+                    .replaceAll("\\s+", "\\\\s+");
+            String regex = "(^|[^a-z0-9_+#.])" + escapado + "($|[^a-z0-9_+#.])";
+            query = query.param("termoRegex", regex);
         }
         return query;
     }

@@ -35,7 +35,8 @@ test.describe('Jornada integrada — acompanhamento de estudos, catálogo, curr�
     );
     await botaoAdicionar.click();
     await respAdd;
-    await expect(page.getByText('Adicionado ao meu plano').first()).toBeVisible();
+    await expect(page.getByText('No meu plano').first()).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Remover do plano' }).first()).toBeVisible();
 
     // 2. Abre /plano, confirma curso vindo do catalogo, marca curso da previa, salva e recarrega (F5)
     await page.goto('/plano');

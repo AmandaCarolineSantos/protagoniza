@@ -32,6 +32,21 @@ test.describe('Meu currículo, extração estruturada e importação de experiê
     await expect(previa).toContainText('Gestão Comercial');
     await expect(previa).not.toContainText('Experiência profissional');
 
+    // Garante legibilidade da pré-visualização A4 no modo escuro (Correção 1)
+    await page.evaluate(() => document.documentElement.setAttribute('data-tema', 'escuro'));
+    const estilosPrevia = await previa.evaluate((el) => {
+      const h2 = el.querySelector('h2');
+      return {
+        bg: getComputedStyle(el).backgroundColor,
+        color: getComputedStyle(el).color,
+        h2Color: h2 ? getComputedStyle(h2).color : '',
+      };
+    });
+    expect(estilosPrevia.bg).toBe('rgb(255, 255, 255)');
+    expect(estilosPrevia.color).toBe('rgb(30, 41, 59)');
+    expect(estilosPrevia.h2Color).not.toBe('rgb(241, 245, 249)');
+    await page.evaluate(() => document.documentElement.removeAttribute('data-tema'));
+
     const [respExport] = await Promise.all([
       page.waitForResponse((r) => r.url().includes('/api/v1/resumes/export') && r.request().method() === 'POST'),
       page.getByRole('button', { name: 'Baixar PDF' }).click(),

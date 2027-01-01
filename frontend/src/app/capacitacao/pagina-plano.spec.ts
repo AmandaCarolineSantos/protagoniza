@@ -107,6 +107,27 @@ describe('Plano de desenvolvimento', () => {
     expect(el.textContent).toContain('Desenvolver competência: Competência sem curso fictícia');
   });
 
+  it('agrupa curso recomendado uma única vez listando todas as competências atendidas', () => {
+    const pagina = TestBed.createComponent(PaginaPlano);
+    pagina.detectChanges();
+    const base = previa([]);
+    http.expectOne('/api/v1/plans/preview').flush({
+      ...base,
+      courses: [
+        base.courses[0],
+        { ...base.courses[0], skillId: 3 },
+      ],
+    });
+    http.expectOne('/api/v1/study-plan').flush(planoEstudosVazio());
+    pagina.detectChanges();
+
+    const el = pagina.nativeElement as HTMLElement;
+    expect(el.querySelectorAll('input[type=checkbox]')).toHaveLength(1);
+    expect(el.textContent).toContain('Competências atendidas:');
+    expect(el.textContent).toContain('Competência faltante fictícia');
+    expect(el.textContent).toContain('Competência sem curso fictícia');
+  });
+
   it('informa carga horária indisponível sem inventar total', () => {
     const pagina = TestBed.createComponent(PaginaPlano);
     pagina.detectChanges();
@@ -156,12 +177,33 @@ describe('Plano de desenvolvimento', () => {
     pagina.detectChanges();
     const el = pagina.nativeElement as HTMLElement;
     expect(el.textContent).toContain(
-      'Alguma oferta anterior para esta competência encerrou inscrições',
+      'Alguma oferta anterior para Competência faltante fictícia encerrou inscrições',
     );
     expect(el.textContent).toContain(
       'As ofertas gratuitas cadastradas anteriormente para esta competência estão com inscrições encerradas',
     );
     expect(el.textContent).toContain('Desenvolver competência: Competência sem curso fictícia');
+  });
+
+  it('agrupa curso recomendado uma única vez listando todas as competências atendidas', () => {
+    const pagina = TestBed.createComponent(PaginaPlano);
+    pagina.detectChanges();
+    const base = previa([]);
+    http.expectOne('/api/v1/plans/preview').flush({
+      ...base,
+      courses: [
+        base.courses[0],
+        { ...base.courses[0], skillId: 3 },
+      ],
+    });
+    http.expectOne('/api/v1/study-plan').flush(planoEstudosVazio());
+    pagina.detectChanges();
+
+    const el = pagina.nativeElement as HTMLElement;
+    expect(el.querySelectorAll('input[type=checkbox]')).toHaveLength(1);
+    expect(el.textContent).toContain('Competências atendidas:');
+    expect(el.textContent).toContain('Competência faltante fictícia');
+    expect(el.textContent).toContain('Competência sem curso fictícia');
   });
 
   it('salva o plano de estudos, atualiza status para concluído e exibe convite para o currículo', () => {

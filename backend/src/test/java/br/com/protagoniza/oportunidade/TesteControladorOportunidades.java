@@ -96,4 +96,31 @@ class TesteControladorOportunidades {
         // Apos conclusao, nova busca manual funciona normalmente
         assertThat(controlador.buscar(jwt, "Recife", 1, "Dados").reportedTotal()).isEqualTo(1);
     }
+
+    @Test
+    void permiteBuscaRemotaSemLocalizacaoEAplicaModalidadeAoTermoSemAlterarLocalizacao() {
+        var fonte = mock(FonteVagas.class);
+        @SuppressWarnings("unchecked")
+        ObjectProvider<FonteVagas> fontes = mock(ObjectProvider.class);
+        when(fontes.getIfAvailable()).thenReturn(fonte);
+        var jdbc = mock(JdbcClient.class, RETURNS_DEEP_STUBS);
+        var cota = mock(ServicoCotaJooble.class);
+        var retorno = new FonteVagas.ResultadosBuscaVagas(12, List.of(), false);
+        when(fonte.buscar("Desenvolvedora Java remoto", "", 1)).thenReturn(retorno);
+        when(fonte.buscar("Analista híbrido", "Recife", 1)).thenReturn(retorno);
+        var jwt = Jwt.withTokenValue("teste").header("alg", "none").subject("55").build();
+        var controlador = new ControladorOportunidades(fontes, jdbc, cota);
+
+        assertThat(controlador.buscar(jwt, "", 1, "Desenvolvedora Java", "REMOTO")).isEqualTo(retorno);
+        verify(fonte).buscar("Desenvolvedora Java remoto", "", 1);
+
+        assertThat(controlador.buscar(jwt, "Recife", 1, "Analista", "HIBRIDO")).isEqualTo(retorno);
+        verify(fonte).buscar("Analista híbrido", "Recife", 1);
+
+        // Modalidade TODAS continua exigindo localizacao
+        assertThatExceptionOfType(ResponseStatusException.class)
+                .isThrownBy(() -> controlador.buscar(jwt, "   ", 1, "Analista", "TODAS"))
+                .extracting(ResponseStatusException::getStatusCode)
+                .isEqualTo(HttpStatus.BAD_REQUEST);
+    }
 }

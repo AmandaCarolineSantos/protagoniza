@@ -961,17 +961,39 @@ input[type='radio'] {
   background: var(--lilas);
 }
 .previa-a4 {
+  /* Isola completamente a folha A4 dos tokens de tema escuro da interface */
+  --texto: #1e293b;
+  --suave: #475569;
+  --borda: #cbd5e1;
+  --roxo: #6d28d9;
+  --fundo: #ffffff;
+  --branco: #ffffff;
+  --lilas: #f5f3ff;
+  color-scheme: light;
   max-width: 52rem;
   margin-inline: auto;
   width: 100%;
   background: #ffffff;
   color: #1e293b;
-  border: 1px solid var(--borda);
+  border: 1px solid #cbd5e1;
   border-radius: var(--raio);
   padding: clamp(1.25rem, 4vw, 2.5rem);
-  box-shadow: 0 8px 24px rgba(30, 41, 59, 0.08);
+  box-shadow: 0 8px 24px rgba(30, 41, 59, 0.12);
   display: grid;
   gap: var(--esp-3);
+}
+.previa-a4 h2,
+.previa-a4 h3,
+.previa-a4 p,
+.previa-a4 strong,
+.previa-a4 li,
+.previa-a4 span {
+  color: #1e293b;
+}
+.previa-a4 .texto-suave,
+.previa-a4 .previa-contatos,
+.previa-a4 .previa-links {
+  color: #475569;
 }
 .previa-a4[data-modelo='MODERNO'] {
   border-top: 10px solid #6d28d9;

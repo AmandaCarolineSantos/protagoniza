@@ -35,7 +35,9 @@ class ControladorCatalogoCursos {
                 availableOnly, termo, page, hoje);
         long total = catalogo.contar(skillId, instituicao, Boolean.TRUE.equals(freeCertificate),
                 availableOnly, termo, hoje);
-        return new PaginaCursos(items.stream().limit(20).toList(), items.size() > 20, total);
+        long institutionCount = catalogo.contarInstituicoes(skillId, instituicao, Boolean.TRUE.equals(freeCertificate),
+                availableOnly, termo, hoje);
+        return new PaginaCursos(items.stream().limit(20).toList(), items.size() > 20, total, institutionCount);
     }
 
     @GetMapping("/api/v1/courses/institutions")
@@ -48,7 +50,7 @@ class ControladorCatalogoCursos {
                          LocalDate enrollmentDeadline, boolean enrollmentOpen, String language, LocalDate lastVerifiedAt) {
     }
 
-    record PaginaCursos(List<ResumoCurso> items, boolean hasNext, long total) {
+    record PaginaCursos(List<ResumoCurso> items, boolean hasNext, long total, long institutionCount) {
     }
 
     record ListaInstituicoes(List<String> items) {

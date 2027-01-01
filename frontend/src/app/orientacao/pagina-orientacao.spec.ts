@@ -152,14 +152,29 @@ describe('Persistência e retomada do questionário de orientação', () => {
       .find((b) => b.textContent?.includes('Ver último resultado salvo'))!
       .click();
     pagina.detectChanges();
+    expect(el.textContent).toContain('Índice de afinidade: 100/100');
+    expect(el.textContent).toContain('Uma pontuação menor não significa falta de capacidade');
     Array.from(el.querySelectorAll('button'))
       .find((b) => b.textContent?.includes('Refazer questionário'))!
       .click();
     pagina.detectChanges();
-    expect(el.textContent).toContain('Deseja iniciar um novo questionário?');
+    const dialogo = el.querySelector('[role=alertdialog]')!;
+    expect(dialogo.textContent).toContain('Refazer questionário?');
+    expect(dialogo.textContent).toContain('suas respostas e seu resultado atual serão substituídos');
+
+    Array.from(dialogo.querySelectorAll('button'))
+      .find((b) => b.textContent?.trim() === 'Cancelar')!
+      .click();
+    pagina.detectChanges();
+    expect(el.querySelector('[role=alertdialog]')).toBeNull();
+    expect(el.textContent).toContain('Índice de afinidade: 100/100');
 
     Array.from(el.querySelectorAll('button'))
-      .find((b) => b.textContent?.includes('Confirmar reinício'))!
+      .find((b) => b.textContent?.includes('Refazer questionário'))!
+      .click();
+    pagina.detectChanges();
+    Array.from(el.querySelectorAll<HTMLButtonElement>('[role=alertdialog] button'))
+      .find((b) => b.textContent?.trim() === 'Refazer questionário')!
       .click();
     const reinicio = http.expectOne({ method: 'POST', url: '/api/v1/orientacao/reiniciar' });
     expect(reinicio.request.body).toEqual({ confirmado: true });

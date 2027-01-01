@@ -175,4 +175,32 @@ class TesteFonteVagasJooble {
             http.stop(0);
         }
     }
+
+    @Test
+    void deduplicaVagasRepetidasPorIdUrlOuAssinaturaPreservandoVagasLegitimasEReportedTotal() {
+        server.expect(requestTo("https://br.jooble.org/api/placeholder"))
+                .andRespond(withSuccess("""
+                        {
+                          "totalCount": 714,
+                          "jobs": [
+                            {"id":"101","title":"Analista de Dados","company":"Empresa A","location":"Recife","link":"https://br.jooble.org/jdp/101?utm_source=a","snippet":"SQL e BI","updated":"2026-12-30T10:00:00"},
+                            {"id":"101","title":"Analista de Dados","company":"Empresa A","location":"Recife","link":"https://br.jooble.org/jdp/101?utm_source=b","snippet":"SQL e BI","updated":"2026-12-30T10:00:00"},
+                            {"id":"102","title":"Analista de Dados","company":"Empresa A","location":"Recife","link":"https://br.jooble.org/jdp/102","snippet":"Vaga distinta para equipe financeira","updated":"2026-12-29T10:00:00"},
+                            {"title":"Dev Java","company":"Empresa B","location":"Remoto","link":"https://br.jooble.org/jdp/200?utm_medium=x","snippet":"Spring Boot","updated":"2026-12-28T10:00:00"},
+                            {"title":"Dev Java","company":"Empresa B","location":"Remoto","link":"https://br.jooble.org/jdp/200?utm_medium=y","snippet":"Spring Boot","updated":"2026-12-28T10:00:00"},
+                            {"title":"Dev Java","company":"Empresa B","location":"Remoto","link":"https://br.jooble.org/jdp/201","snippet":"Spring Boot","updated":"2026-12-28T10:00:00"},
+                            {"title":"Dev Java","company":"Empresa B","location":"Remoto","link":"https://br.jooble.org/jdp/202","snippet":"Microsserviços","updated":"2026-12-27T10:00:00"}
+                          ]
+                        }
+                        """, MediaType.APPLICATION_JSON));
+
+        var pagina = source.buscar("Analista", "Recife", 1);
+        assertThat(pagina.reportedTotal()).isEqualTo(714);
+        // 101 duplicado por ID removido; jdp/200 duplicado por URL canonica removido; jdp/201 duplicado por assinatura completa sem ID removido;
+        // 102 (ID e descricao diferentes) e jdp/202 (descricao diferente) PRESERVADOS!
+        assertThat(pagina.items()).hasSize(4);
+        assertThat(pagina.items()).extracting(v -> v.listingUrl().getPath())
+                .containsExactly("/jdp/101", "/jdp/102", "/jdp/200", "/jdp/202");
+        server.verify();
+    }
 }

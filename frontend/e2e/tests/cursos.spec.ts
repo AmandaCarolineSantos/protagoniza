@@ -41,6 +41,7 @@ test.describe('Catálogo de cursos gratuitos — 7 instituições, filtros, meta
     await expect(page.locator('app-cartao-curso').first()).toBeVisible();
     await expect(page.locator('app-cartao-curso').first()).toContainText('Curso em Vídeo');
     await expect(page.locator('app-cartao-curso').first()).toContainText(/Certificado pago/i);
+    await expect(page.getByText(/\d+ ofertas? gratuitas? em 1 instituição\./i)).toBeVisible();
 
     // Filtra por Udemy (cursos gratuitos sem certificado)
     await page.getByLabel('Instituição').selectOption({ label: 'Udemy' });
@@ -97,7 +98,7 @@ test.describe('Catálogo de cursos gratuitos — 7 instituições, filtros, meta
     await page.goto('/cursos');
     await expect(page.locator('app-cartao-curso').first()).toBeVisible();
     await expect(
-      page.getByText(/\d+ oferta\(s\) gratuita\(s\) disponível\(is\) em \d+ instituição\(ões\) com inscrições abertas\./i),
+      page.getByText(/\d+ ofertas? gratuitas? em \d+ instituiç(?:ão|ões)\./i),
     ).toBeVisible();
 
     await page
@@ -106,7 +107,33 @@ test.describe('Catálogo de cursos gratuitos — 7 instituições, filtros, meta
     await page.getByRole('button', { name: 'Aplicar filtros' }).click();
     await expect(page.locator('app-cartao-curso').first()).toBeVisible();
     await expect(
-      page.getByText(/\d+ oferta\(s\) cadastrada\(s\) \(incluindo encerradas\) em \d+ instituição\(ões\)\./i),
+      page.getByText(/\d+ ofertas? cadastradas? \(incluindo encerradas\) em \d+ instituiç(?:ão|ões)\./i),
     ).toBeVisible();
+  });
+
+  test('busca por Java diferencia de JavaScript e permite adicionar e remover curso direto no catálogo', async ({
+    page,
+    contaAutenticada,
+  }) => {
+    void contaAutenticada;
+    await page.goto('/cursos');
+    await page.locator('#busca-cursos').fill('Java');
+    const respJava = page.waitForResponse(
+      (res) => res.url().includes('/api/v1/courses') && res.url().includes('query=Java') && res.status() === 200,
+    );
+    await page.getByRole('button', { name: 'Aplicar filtros' }).click();
+    await respJava;
+
+    await expect(page.locator('app-cartao-curso h2').first()).toBeVisible();
+    const titulos = await page.locator('app-cartao-curso h2').allTextContents();
+    expect(titulos.length).toBeGreaterThan(0);
+    expect(titulos.some((t) => /javascript/i.test(t))).toBe(false);
+
+    const primeiroCard = page.locator('app-cartao-curso').first();
+    await primeiroCard.getByRole('button', { name: 'Adicionar ao meu plano' }).click();
+    await expect(primeiroCard.getByText('No meu plano')).toBeVisible();
+
+    await primeiroCard.getByRole('button', { name: 'Remover do plano' }).click();
+    await expect(primeiroCard.getByRole('button', { name: 'Adicionar ao meu plano' })).toBeVisible();
   });
 });

@@ -138,6 +138,8 @@ export interface EstimativaPlano {
   estimatedWeeks: number | null;
 }
 
+export type ModalidadeVaga = 'TODAS' | 'REMOTO' | 'HIBRIDO' | 'PRESENCIAL';
+
 export interface Oportunidade {
   title: string;
   company: string | null;
@@ -164,7 +166,12 @@ export class ApiCapacitacao {
       if (filtros.availableOnly === false) params['availableOnly'] = false;
       if (filtros.query && filtros.query.trim()) params['query'] = filtros.query.trim();
     }
-    return this.http.get<{ items: Curso[]; hasNext: boolean; total?: number }>('/api/v1/courses', {
+    return this.http.get<{
+      items: Curso[];
+      hasNext: boolean;
+      total?: number;
+      institutionCount?: number;
+    }>('/api/v1/courses', {
       params,
     });
   }
@@ -216,10 +223,22 @@ export class ApiCapacitacao {
     );
   }
 
-  buscarOportunidades(location: string, page: number, keywords?: string) {
-    const params: Record<string, string | number> = { location, page };
+  buscarOportunidades(
+    location: string,
+    page: number,
+    keywords?: string,
+    modality: ModalidadeVaga = 'TODAS',
+  ) {
+    const params: Record<string, string | number> = {};
+    if (location && location.trim()) {
+      params['location'] = location.trim();
+    }
+    params['page'] = page;
     if (keywords && keywords.trim()) {
       params['keywords'] = keywords.trim();
+    }
+    if (modality && modality !== 'TODAS') {
+      params['modality'] = modality;
     }
     return this.http.get<{ items: Oportunidade[]; reportedTotal: number; hasNext: boolean }>(
       '/api/v1/opportunities',
