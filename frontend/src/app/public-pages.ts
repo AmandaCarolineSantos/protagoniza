@@ -1,4 +1,4 @@
-import { Component, input } from '@angular/core';
+import { Component } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { Icone, NomeIcone } from './compartilhado/icone';
 
@@ -64,32 +64,61 @@ export class Inicio {
 }
 
 @Component({
-  selector: 'app-video-pitch',
-  imports: [Icone],
-  template: `
-    @if (origem(); as src) {
-      <video controls preload="metadata" [src]="src">
-        Seu navegador oferece download do <a [href]="src">vídeo do pitch</a>.
-      </video>
-    } @else {
-      <div class="video-pendente">
-        <app-icone nome="video" />
-        <p>O vídeo do pitch ainda não está disponível.</p>
-      </div>
+  imports: [RouterLink, Icone],
+  styles: `
+    .cartao-pitch {
+      display: grid;
+      gap: var(--esp-3);
+      margin-top: var(--esp-3);
+    }
+    .metadados-pitch {
+      display: flex;
+      flex-wrap: wrap;
+      gap: var(--esp-1);
+      align-items: center;
+    }
+    .detalhes-pitch {
+      margin: 0;
+      display: grid;
+      gap: 0.45rem;
+    }
+    .detalhes-pitch p {
+      margin: 0;
     }
   `,
-})
-export class VideoPitch {
-  readonly origem = input<string>();
-}
-
-@Component({
-  imports: [RouterLink, VideoPitch],
   template: `
     <div class="largura-publica pagina-pitch">
       <a routerLink="/">Voltar ao início</a>
       <h1>Pitch</h1>
-      <app-video-pitch />
+      <section class="painel cartao-pitch" aria-labelledby="titulo-apresentacao-pitch">
+        <div class="metadados-pitch">
+          <span class="rotulo">Sisters Build 2026</span>
+          <span class="rotulo sucesso">Vídeo oficial · 4 minutos e 55 segundos</span>
+        </div>
+        <h2 id="titulo-apresentacao-pitch">Protagoniza — Apresentação do projeto</h2>
+        <div class="detalhes-pitch">
+          <p><strong>Tema:</strong> Plataforma de oportunidades profissionais para mulheres</p>
+          <p><strong>Autoria:</strong> Amanda Sá</p>
+          <p><strong>Duração do vídeo:</strong> 4 minutos e 55 segundos</p>
+        </div>
+        <p class="texto-suave" style="margin: 0">
+          Assista à apresentação completa do Protagoniza no YouTube, cobrindo o propósito social,
+          as três jornadas profissionais, a orientação vocacional, o catálogo de cursos gratuitos,
+          o gerador de currículo em PDF e a busca de vagas.
+        </p>
+        <div class="acoes">
+          <a
+            class="botao"
+            href="https://youtu.be/Pr_uZ8Y7l54"
+            target="_blank"
+            rel="noopener noreferrer"
+          >
+            Assistir ao pitch no YouTube <app-icone nome="externa" />
+          </a>
+          <a class="botao secundario" routerLink="/como-usar">Como usar o Protagoniza</a>
+          <a class="botao secundario" routerLink="/cadastro">Criar conta</a>
+        </div>
+      </section>
     </div>
   `,
 })

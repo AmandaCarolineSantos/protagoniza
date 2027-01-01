@@ -25,7 +25,16 @@ describe('Rotas e sessão', () => {
 
   it('permite acessar o pitch sem sessão', async () => {
     const harness = await RouterTestingHarness.create('/pitch');
-    expect(harness.routeNativeElement?.querySelector('h1')?.textContent).toBe('Pitch');
+    const el = harness.routeNativeElement!;
+    expect(el.querySelector('h1')?.textContent).toBe('Pitch');
+    const linkYoutube = el.querySelector<HTMLAnchorElement>('a[href="https://youtu.be/Pr_uZ8Y7l54"]');
+    expect(linkYoutube?.textContent).toContain('Assistir ao pitch no YouTube');
+    expect(linkYoutube?.target).toBe('_blank');
+    expect(linkYoutube?.rel).toContain('noopener');
+    expect(el.textContent).toContain('Amanda Sá');
+    expect(el.textContent).toContain('Plataforma de oportunidades profissionais para mulheres');
+    expect(el.textContent).toContain('4 minutos e 55 segundos');
+    expect(el.textContent).not.toContain('ainda não está disponível');
   });
 
   it('redireciona a rota privada de perfil para o login', async () => {

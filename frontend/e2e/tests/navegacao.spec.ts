@@ -28,6 +28,14 @@ test.describe('Navegação pública', () => {
     await page.getByRole('link', { name: 'Pitch', exact: true }).click();
     await expect(page).toHaveURL('/pitch');
     await expect(page.getByRole('heading', { name: 'Pitch' })).toBeVisible();
+    const linkYoutube = page.getByRole('link', { name: /Assistir ao pitch no YouTube/i });
+    await expect(linkYoutube).toBeVisible();
+    expect(await linkYoutube.getAttribute('href')).toBe('https://youtu.be/Pr_uZ8Y7l54');
+    expect(await linkYoutube.getAttribute('target')).toBe('_blank');
+    expect(await linkYoutube.getAttribute('rel')).toContain('noopener');
+    await expect(page.getByText('Amanda Sá')).toBeVisible();
+    await expect(page.getByText('Plataforma de oportunidades profissionais para mulheres')).toBeVisible();
+    await expect(page.getByText('4 minutos e 55 segundos').first()).toBeVisible();
     await page.reload();
     await expect(page.getByRole('heading', { name: 'Pitch' })).toBeVisible();
 

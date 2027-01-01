@@ -12,7 +12,9 @@ Plataforma web gratuita de **orientação profissional**, **desenvolvimento de c
 
 > **Plataforma em produção:** [https://protagoniza.duckdns.org](https://protagoniza.duckdns.org)
 >
-> **Autoria:** Amanda Sá · **Versão funcional implantada:** `439cf80` · **Migrations:** Flyway `V1`–`V23`
+> **Pitch oficial (YouTube — 4 min 55 s):** [Assistir ao pitch no YouTube](https://youtu.be/Pr_uZ8Y7l54) · [Página pública `/pitch`](https://protagoniza.duckdns.org/pitch)
+>
+> **Autoria:** Amanda Sá · **Tema:** Plataforma de oportunidades profissionais para mulheres · **Migrations:** Flyway `V1`–`V23`
 >
 > **Identidade visual:** Primária `#6D28D9` · Secundária `#A78BFA` · Fundo `#F5F3FF` · Texto `#1E293B` · Progresso `#16A34A`
 
